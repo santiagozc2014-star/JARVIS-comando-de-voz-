@@ -101,7 +101,7 @@ export function createServer({ env = process.env, fetchImpl = fetch, now = Date.
     } catch (error) {
       return sendJson(res, error.status ?? 400, { error: { code: "invalid_request", message: error.message } });
     }
-    if (!validateMessages(body.messages)) {
+    if (!body || typeof body !== "object" || !validateMessages(body.messages)) {
       return sendJson(res, 400, { error: { code: "invalid_messages", message: "Conversation messages are invalid or exceed the configured limits." } });
     }
 
@@ -143,6 +143,7 @@ export function createServer({ env = process.env, fetchImpl = fetch, now = Date.
       });
       let buffer = "";
       let completed = false;
+      let failed = false;
       for await (const chunk of upstream.body) {
         buffer += Buffer.from(chunk).toString("utf8");
         buffer = parseUpstreamSseChunk(buffer, (event) => {
@@ -152,13 +153,21 @@ export function createServer({ env = process.env, fetchImpl = fetch, now = Date.
             completed = true;
             sendSse(res, "done", {});
           } else if (event.type === "error" || event.type === "response.failed") {
+            failed = true;
             sendSse(res, "error", { message: "The AI provider reported an error." });
           }
         });
         if (controller.signal.aborted || res.destroyed) break;
       }
+      if (buffer.length > 0) {
+        parseUpstreamSseChunk(buffer + "\\n", (event) => {
+          if (event.type === "response.output_text.delta" && typeof event.delta === "string") sendSse(res, "delta", { text: event.delta });
+          else if (event.type === "response.completed") { completed = true; sendSse(res, "done", {}); }
+          else if (event.type === "error" || event.type === "response.failed") { failed = true; sendSse(res, "error", { message: "The AI provider reported an error." }); }
+        });
+      }
       if (!res.destroyed && !res.writableEnded) {
-        if (!completed) sendSse(res, "error", { message: "The response stream ended before completion." });
+        if (!completed && !failed) sendSse(res, "error", { message: "The response stream ended before completion." });
         res.end();
       }
     } catch (error) {
