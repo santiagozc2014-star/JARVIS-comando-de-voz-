@@ -19,11 +19,6 @@ class ConversationRepository(
 
     fun history(): List<ConversationMessage> = messages.toList()
 
-    /**
-     * Enables local persistence and restores a previous transcript, if present.
-     * If the current session already has messages, they take precedence over an
-     * empty store (for example, after the user disabled and re-enabled saving).
-     */
     suspend fun enablePersistence(): Boolean {
         val store = historyStore ?: return false
         val restored = store.read()
@@ -37,10 +32,6 @@ class ConversationRepository(
         return true
     }
 
-    /**
-     * Stops future writes and deletes the saved transcript. The current in-memory
-     * session remains available until the screen is closed or history is cleared.
-     */
     suspend fun disablePersistence(): Boolean {
         val store = historyStore ?: return false
         store.clear()
@@ -49,14 +40,24 @@ class ConversationRepository(
         return true
     }
 
-    suspend fun send(userMessage: String): AiResult {
+    suspend fun send(userMessage: String): AiResult =
+        sendStreaming(userMessage) { }
+
+    /**
+     * Adds a turn to history only after the provider reports a completed result.
+     * Partial or interrupted streams are never saved as completed assistant turns.
+     */
+    suspend fun sendStreaming(
+        userMessage: String,
+        onTextDelta: (String) -> Unit
+    ): AiResult {
         val normalized = userMessage.trim()
         if (normalized.isEmpty()) {
             return AiResult.Unavailable("El mensaje está vacío.")
         }
 
         val previousMessages = messages.toList()
-        val result = provider.reply(previousMessages, normalized)
+        val result = provider.replyStreaming(previousMessages, normalized, onTextDelta)
         if (result is AiResult.Success) {
             messages += ConversationMessage(
                 role = ConversationMessage.Role.USER,
