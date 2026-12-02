@@ -107,19 +107,34 @@ class WakeWordService : Service() {
                         return@post
                     }
 
-                    val launchResult = if (VoiceInteractionBridge.requestSession(this)) {
-                        LaunchRequestResult.SYSTEM_ASSISTANT_SESSION_REQUESTED
-                    } else {
-                        ChatGPTLauncher.requestVoiceAssistantLaunch(this)
-                    }
-                    Log.i(TAG, "Resultado de solicitud de apertura: $launchResult")
+                    VoiceInteractionBridge.requestSession(this) { sessionRequestSubmitted ->
+                        // The ordered-broadcast acknowledgement means only that
+                        // the assistant service called showSession(). It does not
+                        // prove that onShow() ran or that ChatGPT became visible.
+                        if (!WakeWordLaunchGate.canLaunch(
+                                detectedGeneration = sessionGeneration,
+                                currentGeneration = launchGeneration.get(),
+                                terminalError = terminalError
+                            )
+                        ) {
+                            Log.i(TAG, "Apertura cancelada tras la respuesta del sistema: escucha detenida")
+                            return@requestSession
+                        }
 
-                    sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).apply {
-                        putExtra(EXTRA_LISTENING, true)
-                        putExtra(EXTRA_ENGINE_STATE, WakeWordDetector.STATE_CAPTURING)
-                        putExtra(EXTRA_LAST_SCORE, score)
-                        putExtra(EXTRA_LAUNCH_RESULT, launchResult.name)
-                    })
+                        val launchResult = if (sessionRequestSubmitted) {
+                            LaunchRequestResult.SYSTEM_ASSISTANT_SESSION_REQUEST_SUBMITTED
+                        } else {
+                            ChatGPTLauncher.requestVoiceAssistantLaunch(this)
+                        }
+                        Log.i(TAG, "Resultado de solicitud de apertura: $launchResult")
+
+                        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).apply {
+                            putExtra(EXTRA_LISTENING, true)
+                            putExtra(EXTRA_ENGINE_STATE, WakeWordDetector.STATE_CAPTURING)
+                            putExtra(EXTRA_LAST_SCORE, score)
+                            putExtra(EXTRA_LAUNCH_RESULT, launchResult.name)
+                        })
+                    }
                 }
             },
             onError = { msg ->

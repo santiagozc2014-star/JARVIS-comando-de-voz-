@@ -15,23 +15,27 @@ import androidx.core.content.ContextCompat
  */
 class JarvisVoiceInteractionService : VoiceInteractionService() {
     private var isReady = false
-    private var pendingWakeRequest = false
+    private var isDestroyed = false
     private var receiverRegistered = false
 
     private val wakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != ACTION_WAKE_WORD_DETECTED) return
             if (!isReady) {
-                pendingWakeRequest = true
-                Log.i(TAG, "Activación recibida antes de onReady; queda pendiente")
+                Log.w(TAG, "Activación rechazada: VoiceInteractionService todavía no está listo")
+                setResultCode(android.app.Activity.RESULT_CANCELED)
                 return
             }
-            showJarvisSession()
+            setResultCode(
+                if (showJarvisSession()) android.app.Activity.RESULT_OK
+                else android.app.Activity.RESULT_CANCELED
+            )
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        isDestroyed = false
         ContextCompat.registerReceiver(
             this,
             wakeReceiver,
@@ -44,34 +48,35 @@ class JarvisVoiceInteractionService : VoiceInteractionService() {
 
     override fun onReady() {
         super.onReady()
+        if (isDestroyed) {
+            Log.w(TAG, "onReady recibido después de onDestroy; se ignora")
+            return
+        }
         isReady = true
         Log.i(TAG, "VoiceInteractionService listo")
-        if (pendingWakeRequest) {
-            pendingWakeRequest = false
-            showJarvisSession()
-        }
     }
 
     override fun onShutdown() {
         isReady = false
-        pendingWakeRequest = false
         super.onShutdown()
     }
 
-    private fun showJarvisSession() {
-        if (!isReady) return
-        try {
+    private fun showJarvisSession(): Boolean {
+        if (!isReady) return false
+        return try {
             // No assist data or screenshots are requested from the foreground app.
             showSession(Bundle(), 0)
-            Log.i(TAG, "Solicitud de sesión de voz enviada al sistema")
+            Log.i(TAG, "SESSION_REQUEST_SUBMITTED: showSession() ejecutado; onShow aún no confirmado")
+            true
         } catch (e: Exception) {
-            Log.e(TAG, "Android no pudo mostrar la sesión de JARVIS", e)
+            Log.e(TAG, "Android no pudo aceptar la solicitud showSession()", e)
+            false
         }
     }
 
     override fun onDestroy() {
+        isDestroyed = true
         isReady = false
-        pendingWakeRequest = false
         if (receiverRegistered) {
             try {
                 unregisterReceiver(wakeReceiver)
