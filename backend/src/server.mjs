@@ -160,7 +160,7 @@ export function createServer({ env = process.env, fetchImpl = fetch, now = Date.
         if (controller.signal.aborted || res.destroyed) break;
       }
       if (buffer.length > 0) {
-        parseUpstreamSseChunk(buffer + "\\n", (event) => {
+        parseUpstreamSseChunk(buffer + String.fromCharCode(10), (event) => {
           if (event.type === "response.output_text.delta" && typeof event.delta === "string") sendSse(res, "delta", { text: event.delta });
           else if (event.type === "response.completed") { completed = true; sendSse(res, "done", {}); }
           else if (event.type === "error" || event.type === "response.failed") { failed = true; sendSse(res, "error", { message: "The AI provider reported an error." }); }
