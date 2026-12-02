@@ -6,7 +6,7 @@ package com.jarvis.wakeword
  * displayed the target app, and app visibility does not prove voice mode began.
  */
 enum class LaunchRequestResult(val userMessage: String) {
-    SYSTEM_ASSISTANT_ACTIVATION_DELIVERED("Activación enviada al servicio de asistente de Android. La sesión todavía no está confirmada."),
+    SYSTEM_ASSISTANT_SESSION_REQUEST_SUBMITTED("El servicio de asistente ejecutó showSession(). La llamada no confirma que onShow() se haya producido."),
     CHATGPT_REQUESTED("Se solicitó abrir ChatGPT. Que aparezca en pantalla todavía no está confirmado."),
     ASSIST_REQUESTED("Se solicitó abrir el asistente del sistema. La apertura todavía no está confirmada."),
     PLAY_STORE_REQUESTED("Se solicitó abrir Play Store porque ChatGPT no está disponible."),
