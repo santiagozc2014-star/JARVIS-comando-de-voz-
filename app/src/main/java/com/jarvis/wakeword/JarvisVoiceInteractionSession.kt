@@ -18,7 +18,7 @@ class JarvisVoiceInteractionSession(context: JarvisVoiceInteractionSessionServic
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        Log.i(TAG, "VOICE_SESSION_SHOWN: Android invocó onShow()")
+        Log.i(TAG, "VOICE_SESSION_ON_SHOW: Android invocó el callback de sesión; la UI de sesión está desactivada")
         setUiEnabled(false)
 
         val chatGptIntent = getContext().packageManager
