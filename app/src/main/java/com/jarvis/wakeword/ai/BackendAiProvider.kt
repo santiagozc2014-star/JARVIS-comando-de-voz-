@@ -81,7 +81,7 @@ class BackendAiProvider(
                 return@withContext AiResult.Unavailable(
                     when (status) {
                         HttpURLConnection.HTTP_UNAUTHORIZED -> "La sesión de JARVIS ha caducado o no es válida. Solicita al adulto responsable que la renueve."
-                        HttpURLConnection.HTTP_TOO_MANY_REQUESTS -> "Se ha alcanzado el límite de uso. Inténtalo más tarde."
+                        429 -> "Se ha alcanzado el límite de uso. Inténtalo más tarde."
                         HttpURLConnection.HTTP_UNAVAILABLE, HttpURLConnection.HTTP_BAD_GATEWAY, HttpURLConnection.HTTP_GATEWAY_TIMEOUT ->
                             "El servicio de IA no está disponible temporalmente."
                         else -> message.ifBlank { "El backend rechazó la solicitud (HTTP $status)." }
