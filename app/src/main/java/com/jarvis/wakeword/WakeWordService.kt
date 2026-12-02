@@ -108,7 +108,7 @@ class WakeWordService : Service() {
                     }
 
                     val launchResult = if (VoiceInteractionBridge.requestSession(this)) {
-                        LaunchRequestResult.SYSTEM_ASSISTANT_SESSION_REQUESTED
+                        LaunchRequestResult.SYSTEM_ASSISTANT_ACTIVATION_DELIVERED
                     } else {
                         ChatGPTLauncher.requestVoiceAssistantLaunch(this)
                     }
