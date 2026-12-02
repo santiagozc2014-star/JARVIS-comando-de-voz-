@@ -17,7 +17,7 @@ Set secrets in the hosting provider's secret manager. Do not commit real values,
 2. Run `npm test`.
 3. Run `npm start`.
 4. Put the backend behind HTTPS. Do not expose the service over plain HTTP on a public network.
-5. The adult operator can issue a short-lived device session token on the trusted server with `npm run issue-token -- --` replaced by `npm run issue-token -- <device-label> <days>`. The lifetime is limited to 30 days. Deliver the resulting token to the device owner through a private, supervised setup process. It is not an OpenAI API key.
+5. The adult operator can issue a short-lived device session token on the trusted server with `npm run issue-token -- galaxy-a30s 7`. The lifetime is limited to 30 days. Deliver the resulting token to the device owner through a private, supervised setup process. It is not an OpenAI API key.
 6. Configure the Android build with the non-secret Gradle property `JARVIS_BACKEND_URL=https://your-backend.example`.
 
 The token issuer prints a bearer token. Treat it as a password: never commit it, put it in screenshots, or send it to support channels. Revoke a device by rotating `JARVIS_JWT_SECRET` (this invalidates all issued device tokens).
