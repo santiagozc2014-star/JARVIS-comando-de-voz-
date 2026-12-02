@@ -6,9 +6,9 @@ La integración usa las API oficiales disponibles en Android 11 (API 30). La CI 
 
 ## Qué significan los tres resultados
 
-1. **ACTIVATION_BROADCAST_DISPATCHED**: JARVIS ha enviado la señal interna al VoiceInteractionService activo. No demuestra que el receptor la haya procesado.
-2. **VOICE_SESSION_SHOWN**: Android ha invocado VoiceInteractionSession.onShow(). Esto confirma que la sesión llegó a mostrarse al asistente, no que ChatGPT sea visible.
-3. **ASSISTANT_ACTIVITY_REQUEST_SUBMITTED**: la sesión ha llamado a startAssistantActivity() sin excepción. En Android 11 no hay un callback de esta API que confirme que la aplicación externa apareció en pantalla. Debe comprobarse visualmente.
+1. **SESSION_REQUEST_ACKNOWLEDGED**: el receptor interno confirmó que el servicio estaba listo y llamó a showSession(). No confirma que Android haya creado la sesión.
+2. **VOICE_SESSION_ON_SHOW**: Android invocó el callback onShow() de la sesión. En esta implementación la UI propia de la sesión está desactivada, por lo que este evento no demuestra que ChatGPT sea visible.
+3. **ASSISTANT_ACTIVITY_REQUEST_SUBMITTED**: la sesión llamó a startAssistantActivity() sin excepción. Android 11 no ofrece aquí un callback de finalización para confirmar que la aplicación externa apareció en pantalla. Debe comprobarse visualmente.
 4. **Conversación de voz iniciada**: solo se confirma cuando la interfaz de ChatGPT muestra su modo Voz activo y permite conversar. Android no controla este estado dentro de ChatGPT.
 
 No confundir ninguno de estos eventos.
@@ -72,8 +72,8 @@ Filtrar por:
 - WakeWordService
 
 Eventos:
-- ACTIVATION_BROADCAST_DISPATCHED: señal interna enviada.
-- VOICE_SESSION_SHOWN: Android llamó a onShow().
+- SESSION_REQUEST_ACKNOWLEDGED: el servicio recibió la activación y llamó a showSession().
+- VOICE_SESSION_ON_SHOW: Android invocó onShow(); la interfaz de la sesión está desactivada.
 - ASSISTANT_ACTIVITY_REQUEST_SUBMITTED: llamada a startAssistantActivity() completada sin excepción; no confirma visibilidad.
 - ASSISTANT_ACTIVITY_REQUEST_FAILED: excepción al solicitar la Activity.
 - JARVIS_FALLBACK_REQUEST_SUBMITTED: solicitud alternativa a ChatActivity; no confirma visibilidad.
