@@ -48,15 +48,16 @@ class BackendAiProvider(
                 return@withContext AiResult.Unavailable("El backend debe utilizar HTTPS.")
             }
             val opened: URLConnection = url.openConnection()
-            connection = opened as? HttpURLConnection
+            val httpConnection = opened as? HttpURLConnection
                 ?: return@withContext AiResult.Unavailable("El tipo de conexión del backend no es compatible.")
-            connection.requestMethod = "POST"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.doOutput = true
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("Accept", "text/event-stream")
+            connection = httpConnection
+            httpConnection.requestMethod = "POST"
+            httpConnection.connectTimeout = CONNECT_TIMEOUT_MS
+            httpConnection.readTimeout = READ_TIMEOUT_MS
+            httpConnection.doOutput = true
+            httpConnection.setRequestProperty("Authorization", "Bearer $token")
+            httpConnection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            httpConnection.setRequestProperty("Accept", "text/event-stream")
 
             val requestMessages = JSONArray()
             (conversation + ConversationMessage(ConversationMessage.Role.USER, userMessage)).takeLast(MAX_MESSAGES).forEach { message ->
@@ -67,13 +68,13 @@ class BackendAiProvider(
                 )
             }
             val body = JSONObject().put("messages", requestMessages).toString()
-            connection.outputStream.use { output ->
+            httpConnection.outputStream.use { output ->
                 output.write(body.toByteArray(Charsets.UTF_8))
             }
 
-            val status = connection.responseCode
+            val status = httpConnection.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
-                val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val errorBody = httpConnection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val message = runCatching {
                     JSONObject(errorBody).getJSONObject("error").optString("message")
                 }.getOrNull().orEmpty()
@@ -94,7 +95,7 @@ class BackendAiProvider(
             var completed = false
             var streamError: String? = null
 
-            BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
+            BufferedReader(InputStreamReader(httpConnection.inputStream, Charsets.UTF_8)).use { reader ->
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val line = reader.readLine() ?: break
