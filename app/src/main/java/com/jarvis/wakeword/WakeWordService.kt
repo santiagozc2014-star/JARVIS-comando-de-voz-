@@ -122,7 +122,7 @@ class WakeWordService : Service() {
                         }
 
                         val launchResult = if (sessionRequestSubmitted) {
-                            LaunchRequestResult.SYSTEM_ASSISTANT_ACTIVATION_DELIVERED
+                            LaunchRequestResult.SYSTEM_ASSISTANT_SESSION_REQUEST_SUBMITTED
                         } else {
                             ChatGPTLauncher.requestVoiceAssistantLaunch(this)
                         }
