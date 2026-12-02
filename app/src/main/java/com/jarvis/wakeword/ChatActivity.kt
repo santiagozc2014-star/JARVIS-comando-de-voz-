@@ -58,7 +58,7 @@ class ChatActivity : AppCompatActivity() {
         clearHistoryButton = findViewById(R.id.chatClearHistory)
         configureBackendButton = findViewById(R.id.chatConfigureBackend)
 
-        val sessionStatus = if (tokenStore.readToken() == null) "pendiente" else "disponible"
+        val sessionStatus = if (tokenStore.readToken() == null) "pendiente" else "token guardado"
         val status = if (BuildConfig.JARVIS_BACKEND_URL.isBlank()) {
             "Backend no configurado"
         } else "Backend configurado · sesión $sessionStatus"
@@ -104,7 +104,7 @@ class ChatActivity : AppCompatActivity() {
                 try {
                     tokenStore.saveToken(tokenInput.text.toString())
                     findViewById<TextView>(R.id.chatProviderStatus).text =
-                        "Backend configurado · sesión disponible · ${provider.displayName}"
+                        "Backend configurado · token guardado · ${provider.displayName}"
                     Toast.makeText(this, "Token de sesión guardado cifrado.", Toast.LENGTH_SHORT).show()
                     dialog.dismiss()
                 } catch (_: Exception) {
