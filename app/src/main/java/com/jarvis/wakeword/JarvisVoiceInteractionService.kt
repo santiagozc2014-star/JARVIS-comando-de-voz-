@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
  */
 class JarvisVoiceInteractionService : VoiceInteractionService() {
     private var isReady = false
+    private var isDestroyed = false
     private var receiverRegistered = false
 
     private val wakeReceiver = object : BroadcastReceiver() {
@@ -34,6 +35,7 @@ class JarvisVoiceInteractionService : VoiceInteractionService() {
 
     override fun onCreate() {
         super.onCreate()
+        isDestroyed = false
         ContextCompat.registerReceiver(
             this,
             wakeReceiver,
@@ -46,6 +48,10 @@ class JarvisVoiceInteractionService : VoiceInteractionService() {
 
     override fun onReady() {
         super.onReady()
+        if (isDestroyed) {
+            Log.w(TAG, "onReady recibido después de onDestroy; se ignora")
+            return
+        }
         isReady = true
         Log.i(TAG, "VoiceInteractionService listo")
     }
@@ -69,6 +75,7 @@ class JarvisVoiceInteractionService : VoiceInteractionService() {
     }
 
     override fun onDestroy() {
+        isDestroyed = true
         isReady = false
         if (receiverRegistered) {
             try {
