@@ -1,31 +1,273 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/jarvis_background" android:fillViewport="true">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-<ImageView android:layout_width="52dp" android:layout_height="52dp" android:contentDescription="@string/jarvis_logo_description" android:src="@drawable/ic_jarvis"/>
-<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:orientation="vertical">
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="J.A.R.V.I.S." android:textColor="@color/jarvis_cyan" android:textSize="22sp" android:textStyle="bold" android:letterSpacing="0.12"/>
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ASISTENTE PERSONAL" android:textColor="@color/jarvis_muted" android:textSize="10sp" android:letterSpacing="0.12"/>
-</LinearLayout></LinearLayout>
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="28dp" android:text="ESTADO DEL SISTEMA" android:textColor="@color/jarvis_muted" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/jarvis_panel" android:orientation="vertical" android:padding="18dp">
-<TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:text="Estado: DETENIDO" android:textColor="@color/jarvis_text" android:textSize="21sp" android:textStyle="bold"/>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="El micrófono solo se utiliza cuando activas la escucha." android:textColor="@color/jarvis_muted" android:textSize="13sp"/>
-<Button android:id="@+id/btnToggle" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="16dp" android:minHeight="48dp" android:text="Iniciar escucha continua" android:textAllCaps="false" android:textStyle="bold"/>
-</LinearLayout>
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="ACCESO RÁPIDO" android:textColor="@color/jarvis_muted" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
-<Button android:id="@+id/btnOpenJarvisChat" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="8dp" android:text="Abrir conversación" android:textAllCaps="false"/>
-<Button android:id="@+id/btnOpenMemory" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="6dp" android:text="Gestionar memoria" android:textAllCaps="false"/>
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="CONFIGURACIÓN" android:textColor="@color/jarvis_muted" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/jarvis_panel" android:orientation="vertical" android:padding="16dp">
-<TextView android:id="@+id/assistantStatusText" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:text="Comprobando la configuración del asistente…" android:textColor="@color/jarvis_muted" android:textSize="13sp"/>
-<Button android:id="@+id/btnSetDefaultAssistant" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:text="Establecer como asistente" android:textAllCaps="false"/>
-<Button android:id="@+id/btnSamsungBatterySettings" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:text="Configuración de batería Samsung" android:textAllCaps="false"/>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Añade JARVIS a «Aplicaciones que nunca se suspenden» para reducir cierres en segundo plano." android:textColor="@color/jarvis_muted" android:textSize="12sp"/>
-<TextView android:id="@+id/thresholdLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Sensibilidad: 0.50" android:textColor="@color/jarvis_text"/>
-<SeekBar android:id="@+id/thresholdSeek" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:max="100" android:progress="42"/>
-<TextView android:id="@+id/lastScoreText" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:text="Sin detecciones todavía" android:textColor="@color/jarvis_muted" android:textSize="12sp"/>
-<Button android:id="@+id/btnTestChatGpt" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:text="Probar apertura de ChatGPT" android:textAllCaps="false"/>
-</LinearLayout>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="@string/privacy_notice" android:textColor="@color/jarvis_muted" android:textSize="12sp"/>
-</LinearLayout></ScrollView>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/jarvis_background"
+    android:clipToPadding="false"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="28dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:contentDescription="@string/jarvis_logo_description"
+                android:src="@drawable/ic_jarvis" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="J.A.R.V.I.S."
+                    android:textColor="@color/jarvis_cyan"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.10"
+                    android:text="ASISTENTE PERSONAL"
+                    android:textColor="@color/jarvis_muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/jarvis_input"
+                android:paddingStart="10dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="7dp"
+                android:text="ANDROID 11"
+                android:textColor="@color/jarvis_muted"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:letterSpacing="0.14"
+            android:text="CENTRO DE CONTROL"
+            android:textColor="@color/jarvis_muted"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:background="@drawable/jarvis_panel"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <ImageView
+                android:layout_width="104dp"
+                android:layout_height="104dp"
+                android:contentDescription="@string/jarvis_logo_description"
+                android:padding="7dp"
+                android:src="@drawable/ic_jarvis" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:letterSpacing="0.16"
+                android:text="NÚCLEO JARVIS"
+                android:textColor="@color/jarvis_cyan"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:accessibilityLiveRegion="polite"
+                android:gravity="center"
+                android:text="Estado: DETENIDO"
+                android:textColor="@color/jarvis_text"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:gravity="center"
+                android:text="La detección de activación se procesa localmente en el dispositivo."
+                android:textColor="@color/jarvis_muted"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnToggle"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:layout_marginTop="16dp"
+                android:minHeight="48dp"
+                android:text="Iniciar escucha continua"
+                android:textAllCaps="false"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:letterSpacing="0.14"
+            android:text="ACCESO RÁPIDO"
+            android:textColor="@color/jarvis_muted"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnOpenJarvisChat"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="5dp"
+                android:layout_weight="1"
+                android:text="Conversación"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/btnOpenMemory"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:text="Memoria"
+                android:textAllCaps="false" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:letterSpacing="0.14"
+            android:text="SISTEMA Y AJUSTES"
+            android:textColor="@color/jarvis_muted"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:background="@drawable/jarvis_panel"
+            android:orientation="vertical"
+            android:padding="15dp">
+
+            <TextView
+                android:id="@+id/assistantStatusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:text="Comprobando la configuración del asistente…"
+                android:textColor="@color/jarvis_muted"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnSetDefaultAssistant"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:text="Establecer como asistente"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/btnSamsungBatterySettings"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="4dp"
+                android:text="Configuración de batería Samsung"
+                android:textAllCaps="false" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="Añade JARVIS a «Aplicaciones que nunca se suspenden» para reducir cierres en segundo plano."
+                android:textColor="@color/jarvis_muted"
+                android:textSize="12sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="12dp"
+                android:background="@color/jarvis_outline" />
+
+            <TextView
+                android:id="@+id/thresholdLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Sensibilidad: 0.50"
+                android:textColor="@color/jarvis_text"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/thresholdSeek"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:max="100"
+                android:progress="42" />
+
+            <TextView
+                android:id="@+id/lastScoreText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:text="Sin detecciones todavía"
+                android:textColor="@color/jarvis_muted"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnTestChatGpt"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:text="Probar apertura de ChatGPT"
+                android:textAllCaps="false" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:lineSpacingExtra="2dp"
+            android:text="@string/privacy_notice"
+            android:textColor="@color/jarvis_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>
