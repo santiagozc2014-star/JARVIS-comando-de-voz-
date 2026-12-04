@@ -1,0 +1,78 @@
+name: Tarea de especialista JARVIS
+description: Define una tarea aislada para uno de los diez especialistas.
+title: "[AGENT] "
+body:
+  - type: dropdown
+    id: specialist
+    attributes:
+      label: Especialista responsable
+      options:
+        - Arquitectura Android
+        - Reconocimiento Hey JARVIS
+        - VoiceInteraction
+        - Inteligencia artificial
+        - Memoria e identidad
+        - Voz natural
+        - UI/UX
+        - Seguridad y privacidad
+        - Rendimiento
+        - QA e integración
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objetivo
+      description: Una entrega concreta y verificable.
+      placeholder: Describe qué debe quedar funcionando o documentado.
+    validations:
+      required: true
+  - type: textarea
+    id: allowed_paths
+    attributes:
+      label: Archivos o carpetas permitidos
+      description: Limita el alcance para evitar que dos especialistas editen lo mismo.
+      placeholder: app/src/main/java/...
+    validations:
+      required: true
+  - type: textarea
+    id: forbidden_paths
+    attributes:
+      label: Archivos o carpetas que no debe modificar
+      placeholder: main, AndroidManifest.xml, ...
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencias y contratos
+      description: Indica qué tareas deben completarse antes y con qué especialistas coordinar.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación
+      description: Lista de resultados observables que deben cumplirse.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Pruebas exigidas
+      description: Separa pruebas unitarias, CI, integración y dispositivo físico.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Condiciones obligatorias
+      options:
+        - label: Trabajar en una rama independiente desde jarvis/rebuild-android-project.
+          required: true
+        - label: No modificar main ni fusionar ningún PR.
+          required: true
+        - label: No incluir claves, tokens, contraseñas ni datos privados.
+          required: true
+        - label: No declarar pruebas que no se hayan ejecutado.
+          required: true
