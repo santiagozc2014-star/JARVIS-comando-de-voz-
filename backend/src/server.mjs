@@ -142,10 +142,12 @@ export function createServer({ env = process.env, fetchImpl = fetch, now = Date.
         "x-accel-buffering": "no"
       });
       let buffer = "";
+      const decoder = new TextDecoder("utf-8");
       let completed = false;
       let failed = false;
       for await (const chunk of upstream.body) {
-        buffer += Buffer.from(chunk).toString("utf8");
+        // Preserve multi-byte UTF-8 characters when a network chunk ends mid-character.
+        buffer += decoder.decode(chunk, { stream: true });
         buffer = parseUpstreamSseChunk(buffer, (event) => {
           if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
             sendSse(res, "delta", { text: event.delta });
@@ -159,6 +161,7 @@ export function createServer({ env = process.env, fetchImpl = fetch, now = Date.
         });
         if (controller.signal.aborted || res.destroyed) break;
       }
+      buffer += decoder.decode();
       if (buffer.length > 0) {
         parseUpstreamSseChunk(buffer + String.fromCharCode(10), (event) => {
           if (event.type === "response.output_text.delta" && typeof event.delta === "string") sendSse(res, "delta", { text: event.delta });
