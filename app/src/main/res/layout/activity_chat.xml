@@ -35,13 +35,26 @@
         android:textSize="13sp"
         android:buttonTint="@color/jarvis_cyan" />
 
-    <Button
-        android:id="@+id/chatClearHistory"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:text="Borrar historial local"
-        android:textSize="12sp" />
+        android:orientation="horizontal"
+        android:gravity="end">
+
+        <Button
+            android:id="@+id/chatConfigureBackend"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Configurar conexión"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/chatClearHistory"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Borrar historial"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <ScrollView
         android:id="@+id/chatScroll"

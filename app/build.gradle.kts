@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val jarvisBackendUrl = providers.gradleProperty("JARVIS_BACKEND_URL").orElse("").get()
+val escapedBackendUrl = jarvisBackendUrl.replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.jarvis.wakeword"
     compileSdk = 34
@@ -12,6 +15,7 @@ android {
         targetSdk = 30
         versionCode = 2
         versionName = "1.1"
+        buildConfigField("String", "JARVIS_BACKEND_URL", "\"$escapedBackendUrl\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -39,7 +43,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { viewBinding = true }
+    buildFeatures {
+        viewBinding = true
+        buildConfig = true
+    }
     lint {
         // This build is sideloaded for the Android 11 target device, not distributed through Google Play.
         disable += "ExpiredTargetSdkVersion"

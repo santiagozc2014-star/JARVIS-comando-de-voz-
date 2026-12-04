@@ -1,0 +1,12 @@
+{
+  "name": "jarvis-ai-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "issue-token": "node scripts/issue-token.mjs"
+  }
+}
