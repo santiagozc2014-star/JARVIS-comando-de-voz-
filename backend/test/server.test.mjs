@@ -47,17 +47,26 @@ test("streams only text deltas and a completion event", async () => {
   const upstreamBody = [
     'data: {"type":"response.output_text.delta","delta":"Hola "}',
     '',
-    'data: {"type":"response.output_text.delta","delta":"JARVIS"}',
+    'data: {"type":"response.output_text.delta","delta":"JARVIS, café"}',
     '',
     'data: {"type":"response.completed"}',
     ''
   ].join("\n");
+  const encodedBody = new TextEncoder().encode(upstreamBody);
+  const splitAt = encodedBody.indexOf(0xc3) + 1; // Split between the two bytes of "é".
   const fetchImpl = async (_url, options) => {
     assert.equal(options.method, "POST");
     const payload = JSON.parse(options.body);
     assert.equal(payload.stream, true);
     assert.equal(payload.store, false);
-    return new Response(upstreamBody, { status: 200, headers: { "content-type": "text/event-stream" } });
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encodedBody.slice(0, splitAt));
+        controller.enqueue(encodedBody.slice(splitAt));
+        controller.close();
+      }
+    });
+    return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
   };
   await withServer({ env, fetchImpl }, async (base) => {
     const token = createAccessToken("test-device", secret);
@@ -70,7 +79,7 @@ test("streams only text deltas and a completion event", async () => {
     const text = await response.text();
     assert.match(text, /event: delta/);
     assert.match(text, /Hola /);
-    assert.match(text, /JARVIS/);
+    assert.match(text, /JARVIS, café/);
     assert.match(text, /event: done/);
   });
 });
