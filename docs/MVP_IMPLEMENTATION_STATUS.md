@@ -17,17 +17,20 @@
 6. Se añade la consulta de paquete requerida para descubrir `android.speech.RecognitionService` con `targetSdk 30`.
 7. Se añaden pruebas unitarias puras para la selección de transcripción y mensajes de error del reconocimiento.
 
-## Proveedor de IA: detenido antes de autorización
+## OAuth de Sign in with ChatGPT: bloqueado por elegibilidad
 
-La documentación oficial actual de Sign in with ChatGPT describe un flujo OSS de registro dinámico sin API key convencional ni client secret. Sin embargo, para usar el plan ChatGPT deben solicitarse permisos Responses API separados y el titular de la cuenta debe autorizarlos expresamente. La elegibilidad del plan también debe comprobarse. Esta autorización no se ha iniciado ni concedido.
+Se inspeccionó la implementación actual: `ChatActivity` instancia `NotConfiguredAiProvider`, cuyo contrato devuelve `AiResult.Unavailable` sin enviar mensajes a ningún servicio remoto. No hay integración OAuth ni dependencias OAuth en la rama.
 
-Por instrucción del proyecto, no se implementa ni activa el flujo de autorización hasta recibir aprobación expresa. El proveedor activo sigue siendo `NotConfiguredAiProvider`; no se simulan respuestas de IA ni se envían mensajes a un servicio remoto desde el proveedor de JARVIS.
+La documentación oficial distingue los scopes de identidad (`openid profile email`) de los scopes de uso del plan ChatGPT (`offline_access resource.invoke chatgpt.tokens.use.direct`). Para el segundo caso, la documentación OSS identifica Plus y Pro como planes elegibles. La cuenta disponible para esta sesión figura como Free y no cumple esa condición documentada.
 
-Referencia: https://developers.openai.com/siwc/token-sharing-open-source/
+Se aplicó la condición de parada indicada por el usuario: no se implementó el flujo OAuth, no se inició sesión, no se abrió el navegador y no se solicitaron permisos. Tampoco se solicitó ni almacenó ningún secreto o token. El proveedor activo permanece como `NotConfiguredAiProvider`; no se simulan respuestas de IA.
+
+El detalle técnico y los requisitos oficiales para reanudar están en [OAUTH_IMPLEMENTATION_BLOCKER.md](OAUTH_IMPLEMENTATION_BLOCKER.md). No se abre PR porque la integración solicitada no se ha podido completar de forma elegible.
 
 ## Pendiente antes de seguir
 
-- Autorización explícita para implementar el flujo OSS de Sign in with ChatGPT (sin compartir tokens ni contraseñas en el chat).
+- Resolver el bloqueo de elegibilidad conforme a las condiciones oficiales, sin compartir credenciales en el chat ni efectuar cambios de plan como parte de esta tarea.
+- Solo después, implementar OAuth OSS con consentimiento manual, PKCE, validación OIDC/JWKS, comprobación de scopes, almacenamiento seguro y renovación/revocación de tokens.
 - Proveedor de IA real y prueba de una solicitud autenticada.
 - Síntesis de voz TTS en español.
 - Contexto y selección explícita de recuerdos para el proveedor.
@@ -36,4 +39,11 @@ Referencia: https://developers.openai.com/siwc/token-sharing-open-source/
 
 ## Estado de verificación
 
-Este cambio no se ha compilado ni probado en Android durante su preparación: el entorno actual carece de Gradle y Android SDK, y la conexión GitHub disponible permite lectura/escritura del repositorio pero no ejecutar Gradle. La suite y el build deberán ejecutarse en una CI o entorno Android válido. No se afirma ninguna prueba física.
+Este cambio documental no se ha compilado ni probado en Android: el entorno actual carece de Gradle y Android SDK, y la conexión GitHub disponible permite lectura/escritura del repositorio pero no ejecutar Gradle. No se han añadido pruebas OAuth porque no se implementó OAuth al aplicarse la condición de parada. No se afirma ninguna prueba superada ni prueba física.
+
+## Referencias oficiales
+
+- https://developers.openai.com/siwc/token-sharing-open-source/
+- https://developers.openai.com/siwc/token-sharing-open-source/sign-in
+- https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions
+- https://developers.openai.com/siwc/quickstart
