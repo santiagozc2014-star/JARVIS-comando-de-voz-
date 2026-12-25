@@ -2,7 +2,7 @@
 
 ## Estado
 
-La integración compila y supera las comprobaciones automatizadas de CI. **Todavía no se ha validado en un dispositivo físico**. Esta guía define la prueba pendiente para el Samsung Galaxy A30s (Android 11 / API 30).
+La implementación Voice Interaction del commit base superó las comprobaciones automatizadas de CI. Los cambios de esta rama de MVP todavía no se han compilado ni ejecutado en CI. **Tampoco se ha validado en un dispositivo físico**. Esta guía define la prueba pendiente para el Samsung Galaxy A30s (Android 11 / API 30).
 
 No instalar un APK de depuración como actualización de la instalación existente: los APK de GitHub Actions usan una firma temporal. Antes de sustituir una instalación, debe existir una firma estable y un plan de migración de datos. No desinstalar la versión que funciona para hacer esta prueba.
 
@@ -30,8 +30,8 @@ Realizar cada escenario varias veces y anotar el resultado:
 | --- | --- |
 | Pantalla encendida, JARVIS seleccionado | La detección solicita una sesión de asistente Android; la sesión intenta abrir la conversación nativa de JARVIS |
 | Pantalla apagada, JARVIS seleccionado | Android puede diferir o bloquear la actividad; la notificación debe seguir siendo el mecanismo de recuperación |
-| JARVIS no seleccionado | Se utiliza la ruta de apertura anterior |
-| ChatActivity no disponible | La notificación sigue ofreciendo la apertura de la conversación nativa |
+| JARVIS no seleccionado | No se intenta abrir una actividad desde el servicio en segundo plano; la notificación permite al usuario abrir `ChatActivity` |
+| Servicio de reconocimiento no disponible | JARVIS muestra un aviso y mantiene disponible la entrada de texto manual |
 | JARVIS detenido antes de procesar una detección pendiente | La apertura pendiente se cancela |
 | Permiso de micrófono denegado | La escucha no debe iniciarse |
 
