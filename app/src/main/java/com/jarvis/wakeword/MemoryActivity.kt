@@ -26,6 +26,7 @@ class MemoryActivity : AppCompatActivity() {
     private lateinit var entriesContainer: LinearLayout
     private lateinit var emptyState: TextView
     private lateinit var addButton: Button
+    private lateinit var clearAllButton: Button
 
     private val repository by lazy { MemoryRepository(EncryptedMemoryStore(applicationContext)) }
     private var currentEntries: List<MemoryEntry> = emptyList()
@@ -38,8 +39,10 @@ class MemoryActivity : AppCompatActivity() {
         entriesContainer = findViewById(R.id.memoryEntries)
         emptyState = findViewById(R.id.memoryEmpty)
         addButton = findViewById(R.id.memoryAddButton)
+        clearAllButton = findViewById(R.id.memoryClearAllButton)
 
         addButton.setOnClickListener { showEditor(null) }
+        clearAllButton.setOnClickListener { confirmClearAll() }
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -178,6 +181,29 @@ class MemoryActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    private fun confirmClearAll() {
+        AlertDialog.Builder(this)
+            .setTitle("Borrar toda la memoria")
+            .setMessage("Se eliminarán todos los recuerdos cifrados de este dispositivo. Esta acción no se puede deshacer.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Borrar todo") { _, _ ->
+                clearAllButton.isEnabled = false
+                lifecycleScope.launch {
+                    try {
+                        repository.clear()
+                        refresh()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MemoryActivity, "No se pudo borrar toda la memoria.", Toast.LENGTH_LONG).show()
+                    } finally {
+                        clearAllButton.isEnabled = true
+                    }
+                }
+            }
+            .show()
     }
 
     private fun confirmDelete(entry: MemoryEntry) {
