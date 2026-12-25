@@ -40,8 +40,9 @@
 
 ### Estabilidad e interfaz
 
-- Se conserva `NotConfiguredAiProvider` como proveedor activo.
-- No se generan respuestas ficticias ni se envían mensajes a un proveedor remoto.
+- `SiwcResponsesAiProvider` se integra detrás de `AiProvider`, con `NotConfiguredAiProvider` como fallback cuando no existe autorización válida o faltan scopes.
+- La conexión permanece desactivada hasta la autorización explícita desde JARVIS.
+- No se generan respuestas ficticias ni se envían mensajes si faltan `chatgpt.tokens.use.direct` y `resource.invoke`.
 - Se actualiza la declaración de visibilidad de paquetes para descubrir servicios TTS en Android 11.
 - README y aviso de privacidad describen las capacidades y límites actuales.
 
@@ -95,10 +96,13 @@ Se ha preparado una implementación nativa Kotlin del flujo SIWC OSS en `ai/siwc
 - Los tokens se cifran con AES-GCM y Android Keystore; se implementan renovación serializada y revocación.
 - El proveedor solo admite inferencia si el token concede `chatgpt.tokens.use.direct` y `resource.invoke`; si no, usa `NotConfiguredAiProvider`.
 - La inferencia utiliza únicamente Responses API pública, con `store=false`, `stream=true`, contexto explícito y modelo visible de la cuenta.
-- Los errores de elegibilidad 403 detienen el proveedor, cierran la sesión local y no provocan reintentos ni OAuth automático.
+- La reautorización exige coincidencia exacta del `sub` con la identidad previamente validada; un cambio de identidad no sustituye credenciales.
+- Solo `HTTP 403 + subscription_sharing_user_not_eligible` deshabilita el uso del plan. Otros 403 conservan las credenciales válidas.
+- El estado de JARVIS distingue autenticación, scopes, validez/renovación de sesión y disponibilidad de inferencia comprobada.
+- Errores explícitos de refresh token inválido invalidan la sesión; fallos transitorios o de política conservan las credenciales. La revocación se confirma por código HTTP 2xx, no por un campo JSON no documentado.
 - El aviso de conexión explica que se envían el mensaje actual y hasta 40 mensajes previos, pero no la memoria local. También advierte del uso de cuota y del posible consumo de créditos si la cuenta ya lo permite.
 - No se ha iniciado OAuth, no se han obtenido tokens, no se ha verificado elegibilidad y no se ha enviado inferencia.
 - La documentación OpenAI no certifica expresamente Android nativo; el protocolo se ha adaptado con APIs estándar. El callback loopback y la supervivencia del proceso requieren validación física.
 - No se ha ejecutado Gradle, Lint, JUnit ni APK build en esta rama. No hay validación en el Samsung Galaxy A30s.
 
-Consultar `docs/OAUTH_IMPLEMENTATION_BLOCKER.md` para el alcance, limitaciones oficiales, privacidad y checklist de validación.
+Se añadieron pruebas unitarias para identidad, clasificación de elegibilidad 403, errores de renovación, éxito HTTP de revocación y separación de estados de conexión. No se han ejecutado aún Gradle, Lint ni JUnit. Consultar `docs/OAUTH_IMPLEMENTATION_BLOCKER.md` para el alcance, limitaciones oficiales, privacidad y checklist de validación.

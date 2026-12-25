@@ -23,16 +23,20 @@ La aplicación usa el puerto loopback 1455 para el callback. El listener se enla
 
 ## Autorización y elegibilidad
 
-La conexión solo comienza cuando el usuario pulsa **Conectar ChatGPT** en JARVIS y confirma el aviso. El navegador externo muestra el inicio de sesión, registro y consentimiento de OpenAI.
+La conexión solo comienza cuando el usuario pulsa **Continuar con ChatGPT** (o **Reautorizar ChatGPT**) en JARVIS y confirma el aviso. El navegador externo muestra el inicio de sesión, registro y consentimiento de OpenAI.
 
 JARVIS no activa inferencia por el mero hecho de recibir un ID token. Exige que la respuesta del token conceda tanto:
 
 - `chatgpt.tokens.use.direct`
 - `resource.invoke`
 
-También exige `openid` y `offline_access` para validar identidad y mantener una sesión renovable. Si faltan los permisos de inferencia o el refresh token, JARVIS descarta los tokens y conserva `NotConfiguredAiProvider` como fallback. El `client_id` emitido se conserva para que una nueva autorización pueda ser iniciada manualmente.
+También exige `openid` y `offline_access` para validar identidad y mantener una sesión renovable. Si faltan los permisos de inferencia o el refresh token, JARVIS no guarda el nuevo conjunto de tokens ni activa el proveedor; si ya existía una sesión válida de la misma identidad, la conserva. El `client_id` emitido se conserva para que una nueva autorización pueda ser iniciada manualmente.
 
-El estado de cuenta o plan no se adivina. Una respuesta 403 con `subscription_sharing_user_not_eligible` detiene el uso del proveedor, revoca la sesión cuando es posible y elimina los tokens locales. No hay reintentos automáticos ni bucles OAuth. Los errores 401, 403, 429 y 503 se muestran sin cambiar a otro método de facturación.
+En una reautorización, el `sub` del nuevo ID token validado debe coincidir exactamente con el `subject` previamente almacenado. Si cambia, JARVIS rechaza la operación y no sustituye ni elimina las credenciales anteriores. Para cambiar deliberadamente de cuenta, primero hay que desconectar la cuenta existente.
+
+El estado de cuenta o plan no se adivina. Solo un HTTP 403 cuyo código sea exactamente `subscription_sharing_user_not_eligible` se clasifica como no elegibilidad para el uso del plan. En ese caso JARVIS deshabilita el uso del plan, pero conserva la autenticación y las credenciales cifradas. Otros 403 se clasifican como rechazo de política/permisos y no borran ni revocan credenciales. No hay reintentos automáticos ni bucles OAuth. Los errores 401, 403, 429 y 503 se muestran sin cambiar a otro método de facturación.
+
+La interfaz diferencia autenticación validada, scopes de inferencia concedidos, estado de validez/renovación de la sesión y disponibilidad de inferencia. Esta última permanece como «todavía no comprobada» hasta que una solicitud Responses API termine correctamente; consultar el catálogo de modelos no se presenta como prueba de inferencia.
 
 ## Privacidad y almacenamiento
 
@@ -71,9 +75,9 @@ Limitaciones documentadas del flujo de plan usage en preview:
 
 ## Renovación y desconexión
 
-Los access tokens duran aproximadamente una hora. Los refresh tokens tienen una vida documentada de 30 días y rotan tras cada renovación correcta. JARVIS serializa las renovaciones y reemplaza access token, refresh token y expiración en una sola escritura cifrada.
+Los access tokens duran aproximadamente una hora. Los refresh tokens tienen una vida documentada de 30 días y rotan tras cada renovación correcta. JARVIS serializa las renovaciones y reemplaza access token, refresh token, scopes y expiración en una sola escritura cifrada. Los errores explícitos de refresh-token inválido/caducado/reutilizado invalidan la sesión local; los errores de red, servicio, región o política conservan las credenciales. La cancelación de la corrutina se propaga y no se transforma en un error de renovación ordinario.
 
-Al desconectar, JARVIS intenta revocar el refresh token usando el endpoint publicado por el documento OIDC. Después elimina siempre las credenciales locales. Si no puede confirmar la revocación remota, lo indica al usuario y recomienda desconectar también desde los ajustes de ChatGPT. El identificador del registro y el host ID se conservan para una posible autorización futura iniciada manualmente.
+Al desconectar, JARVIS intenta revocar el refresh token usando el endpoint publicado por el documento OIDC. Un HTTP 2xx confirma la revocación según el protocolo, incluso si la respuesta no incluye un campo JSON `revoked`; cualquier respuesta no-2xx o fallo de red se informa como no confirmada. Después elimina siempre las credenciales locales por decisión explícita del usuario. Si no puede confirmar la revocación remota, lo indica al usuario y recomienda desconectar también desde los ajustes de ChatGPT. El identificador del registro y el host ID se conservan para una posible autorización futura iniciada manualmente.
 
 ## Verificación pendiente
 
@@ -87,6 +91,9 @@ No se ha ejecutado Gradle, Android Lint, JUnit, build APK ni pruebas en el Samsu
 6. Cifrado, persistencia, rotación y revocación de tokens.
 7. Respuestas SSE, límites, errores de elegibilidad y desconexión.
 8. Ausencia de tokens en logs, archivos no cifrados y repositorio.
+9. Reautorización con la misma identidad y rechazo seguro de un `sub` diferente.
+10. Respuestas HTTP 403 de elegibilidad exacta frente a región/política genérica, sin borrar credenciales válidas.
+11. Renovación con errores de token inválido frente a errores transitorios, y revocación 2xx/no-2xx.
 
 Hasta completar esas comprobaciones, la integración debe considerarse **implementación no validada**. No se ha declarado ninguna conexión real ni elegibilidad de cuenta.
 
@@ -101,4 +108,4 @@ Hasta completar esas comprobaciones, la integración debe considerarse **impleme
 - [OpenID configuration](https://auth.openai.com/.well-known/openid-configuration)
 - [OpenAI Cookbook: Sign in with ChatGPT](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)
 
-**Revisión:** 25-12-2026.
+**Revisión:** 25-12-2026. Correcciones de revisión del PR #8: identidad, elegibilidad 403, estado de conexión, renovación y revocación.

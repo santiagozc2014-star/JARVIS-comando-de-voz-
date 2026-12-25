@@ -175,14 +175,14 @@ class ChatActivity : AppCompatActivity() {
     }
 
     private fun updateSiwcStatus() {
-        val connected = siwcClient.isConnected()
-        providerStatus.text = if (connected) {
-            "Autorización SIWC guardada · elegibilidad del plan pendiente de validación"
-        } else {
-            "Proveedor: no conectado · NotConfiguredAiProvider activo"
+        lifecycleScope.launch {
+            val snapshot = siwcProvider.connectionSnapshot()
+            providerStatus.text = snapshot.toDisplayText()
+            disconnectAiButton.visibility =
+                if (snapshot.authenticated) View.VISIBLE else View.GONE
+            connectAiButton.text =
+                if (snapshot.authenticated) "Reautorizar ChatGPT" else "Continuar con ChatGPT"
         }
-        disconnectAiButton.visibility = if (connected) View.VISIBLE else View.GONE
-        connectAiButton.text = if (connected) "Reautorizar ChatGPT" else "Continuar con ChatGPT"
     }
 
     private fun confirmConnectChatGPT() {
@@ -208,7 +208,7 @@ class ChatActivity : AppCompatActivity() {
                         updateSiwcStatus()
                         val accountLabel = result.email.ifBlank { "cuenta autorizada" }
                         addMessage("SISTEMA", "Autorización SIWC guardada para $accountLabel. La elegibilidad del plan se comprobará al usar Responses API.")
-                        Toast.makeText(this@ChatActivity, "ChatGPT plan usage conectado.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@ChatActivity, "Autorización guardada. Disponibilidad de inferencia pendiente de comprobar.", Toast.LENGTH_LONG).show()
                     }
                     is SiwcConnectionResult.PermissionsNotGranted -> {
                         updateSiwcStatus()

@@ -1,6 +1,9 @@
 package com.jarvis.wakeword.ai
 
 import android.content.Context
+import com.jarvis.wakeword.ai.siwc.SiwcAuthorizationPolicy
+import com.jarvis.wakeword.ai.siwc.SiwcConnectionSnapshot
+import com.jarvis.wakeword.ai.siwc.SiwcInferenceAvailability
 import com.jarvis.wakeword.ai.siwc.SiwcOAuthClient
 import com.jarvis.wakeword.ai.siwc.SiwcScopePolicy
 import com.jarvis.wakeword.ai.siwc.SiwcSessionException
@@ -21,6 +24,13 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
 
     @Volatile
     private var cachedModelSlug: String? = null
+
+    @Volatile
+    private var inferenceAvailability: SiwcInferenceAvailability =
+        SiwcInferenceAvailability.NOT_CHECKED
+
+    suspend fun connectionSnapshot(): SiwcConnectionSnapshot =
+        session.connectionSnapshot(inferenceAvailability)
 
     override val displayName: String
         get() = if (session.isConnected()) {
@@ -70,6 +80,7 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: SiwcSessionException) {
+            error.inferenceAvailability?.let { inferenceAvailability = it }
             AiResult.Unavailable(error.message ?: "La sesión SIWC no está disponible.")
         } catch (error: Exception) {
             AiResult.Unavailable(
@@ -90,16 +101,20 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
             if (status !in 200..299) {
                 val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (status == 403) {
-                    session.disconnect()
-                    if (extractErrorCode(detail) == USER_NOT_ELIGIBLE) {
+                    val code = extractErrorCode(detail)
+                    if (SiwcAuthorizationPolicy.isSubscriptionSharingIneligible(status, code)) {
+                        inferenceAvailability = SiwcInferenceAvailability.USER_NOT_ELIGIBLE
+                        session.disablePlanUsage()
                         throw SiwcSessionException(
-                            "OpenAI indica que esta cuenta, espacio de trabajo o política no es elegible para usar el plan en JARVIS. La sesión local se ha cerrado."
+                            "OpenAI indica que esta cuenta, espacio de trabajo o política de cuenta no es elegible para usar el plan en JARVIS. Se conserva la autenticación, pero el uso del plan queda deshabilitado."
                         )
                     }
+                    inferenceAvailability = SiwcInferenceAvailability.POLICY_BLOCKED
                     throw IllegalStateException(
-                        "OpenAI ha bloqueado el acceso al catálogo de modelos por permisos o política. La sesión local se ha cerrado. ${detail.take(160)}"
+                        "OpenAI ha rechazado el acceso al catálogo de modelos por una política o permiso (HTTP 403). Las credenciales locales se conservan. ${detail.take(160)}"
                     )
                 }
+                inferenceAvailability = SiwcInferenceAvailability.TEMPORARILY_UNAVAILABLE
                 throw IllegalStateException(apiErrorMessage(status, detail))
             }
             val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
@@ -140,16 +155,19 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
                 val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val code = extractErrorCode(errorBody)
                 if (status == 403) {
-                    session.disconnect()
-                    val reason = if (code == USER_NOT_ELIGIBLE) {
-                        "OpenAI indica que esta cuenta, espacio de trabajo o política no es elegible para usar el plan en JARVIS."
-                    } else {
-                        "OpenAI ha bloqueado la solicitud por permisos o política."
+                    if (SiwcAuthorizationPolicy.isSubscriptionSharingIneligible(status, code)) {
+                        inferenceAvailability = SiwcInferenceAvailability.USER_NOT_ELIGIBLE
+                        session.disablePlanUsage()
+                        return@withContext AiResult.Unavailable(
+                            "OpenAI indica que esta cuenta, espacio de trabajo o política de cuenta no es elegible para usar el plan en JARVIS. La autenticación se conserva, el uso del plan queda deshabilitado y no se repetirán solicitudes automáticamente."
+                        )
                     }
+                    inferenceAvailability = SiwcInferenceAvailability.POLICY_BLOCKED
                     return@withContext AiResult.Unavailable(
-                        "$reason La sesión local se ha cerrado y no se repetirán solicitudes ni intentos OAuth automáticamente."
+                        "OpenAI ha rechazado la solicitud por una política o permiso (HTTP 403). Las credenciales válidas se conservan; no se repetirá automáticamente."
                     )
                 }
+                inferenceAvailability = SiwcInferenceAvailability.TEMPORARILY_UNAVAILABLE
                 return@withContext AiResult.Unavailable(apiErrorMessage(status, errorBody))
             }
 
@@ -172,27 +190,40 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
                                 ?: event.optJSONObject("error")
                             val code = nested?.optString("code").orEmpty()
                             val message = nested?.optString("message").orEmpty()
-                            if (code == USER_NOT_ELIGIBLE) {
+                            if (SiwcAuthorizationPolicy.isSubscriptionSharingIneligible(403, code)) {
                                 userNotEligible = true
-                                failure = "OpenAI indica que esta cuenta, espacio de trabajo o política no es elegible. JARVIS cerrará la sesión y no repetirá la solicitud."
+                                failure = "OpenAI indica que esta cuenta, espacio de trabajo o política de cuenta no es elegible. Se conservará la autenticación, pero se deshabilitará el uso del plan."
                             } else {
+                                inferenceAvailability = SiwcInferenceAvailability.TEMPORARILY_UNAVAILABLE
                                 failure = message.ifBlank { "Responses API ha informado de un error." }
                             }
                         }
                     }
                 }
             }
-            if (userNotEligible) session.disconnect()
+            if (userNotEligible) {
+                inferenceAvailability = SiwcInferenceAvailability.USER_NOT_ELIGIBLE
+                session.disablePlanUsage()
+            }
 
             when {
                 failure != null -> AiResult.Unavailable(failure!!)
-                !completed -> AiResult.Unavailable(
+                !completed -> {
+                    inferenceAvailability = SiwcInferenceAvailability.TEMPORARILY_UNAVAILABLE
+                    AiResult.Unavailable(
                     "La transmisión terminó sin el evento response.completed. No se ha repetido la solicitud."
-                )
-                output.isBlank() -> AiResult.Unavailable(
-                    "Responses API completó la solicitud sin texto de salida."
-                )
-                else -> AiResult.Success(output.toString().trim())
+                    )
+                }
+                output.isBlank() -> {
+                    inferenceAvailability = SiwcInferenceAvailability.TEMPORARILY_UNAVAILABLE
+                    AiResult.Unavailable(
+                        "Responses API completó la solicitud sin texto de salida."
+                    )
+                }
+                else -> {
+                    inferenceAvailability = SiwcInferenceAvailability.AVAILABLE
+                    AiResult.Success(output.toString().trim())
+                }
             }
         } finally {
             connection.disconnect()
@@ -201,8 +232,13 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
 
     private fun extractErrorCode(body: String): String {
         val json = runCatching { JSONObject(body) }.getOrNull() ?: return ""
-        return json.optJSONObject("error")?.optString("code")
-            ?: json.optString("code")
+        val nestedCode = json.optJSONObject("error")
+            ?.optString("code")
+            ?.takeIf { it.isNotBlank() }
+        return nestedCode
+            ?: json.optString("code").takeIf { it.isNotBlank() }
+            ?: json.optString("error").takeIf { it.isNotBlank() }
+            ?: ""
     }
 
     private fun apiErrorMessage(status: Int, body: String): String {
@@ -223,7 +259,6 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
 
     private companion object {
         const val API_BASE = "https://api.openai.com/v1"
-        const val USER_NOT_ELIGIBLE = "subscription_sharing_user_not_eligible"
         const val MAX_CONTEXT_MESSAGES = 40
         const val NETWORK_TIMEOUT_MS = 20_000
         const val STREAM_READ_TIMEOUT_MS = 120_000

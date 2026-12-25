@@ -35,7 +35,10 @@ sealed class SiwcConnectionResult {
     data class Failed(val message: String) : SiwcConnectionResult()
 }
 
-class SiwcSessionException(message: String) : Exception(message)
+class SiwcSessionException(
+    message: String,
+    val inferenceAvailability: SiwcInferenceAvailability? = null
+) : Exception(message)
 
 /**
  * Native Android implementation of the documented SIWC OSS authorization-code flow.
@@ -51,6 +54,37 @@ class SiwcOAuthClient(context: android.content.Context) {
     fun isConnected(): Boolean = credentialStore.hasStoredCredentials()
 
     suspend fun loadCredentials(): SiwcCredentials? = credentialStore.read()
+
+    suspend fun connectionSnapshot(
+        inferenceAvailability: SiwcInferenceAvailability
+    ): SiwcConnectionSnapshot {
+        val credentials = credentialStore.read()
+            ?: return SiwcConnectionSnapshot(
+                authenticated = hostStore.lastAuthenticationCompleted(),
+                permissionsGranted = hostStore.lastPermissionsGranted(),
+                planUsageEnabled = false,
+                sessionValidity = if (
+                    hostStore.lastAuthenticationCompleted() &&
+                    hostStore.lastPermissionsGranted()
+                ) SiwcSessionValidity.EXPIRED else SiwcSessionValidity.NO_SESSION,
+                inferenceAvailability = inferenceAvailability
+            )
+        val now = System.currentTimeMillis() / 1000L
+        val sessionValidity = when {
+            credentials.expiresAtEpochSeconds > now + TOKEN_REFRESH_SKEW_SECONDS ->
+                SiwcSessionValidity.VALID
+            credentials.refreshToken.isNotBlank() ->
+                SiwcSessionValidity.RENEWAL_REQUIRED
+            else -> SiwcSessionValidity.EXPIRED
+        }
+        return SiwcConnectionSnapshot(
+            authenticated = credentials.subject.isNotBlank(),
+            permissionsGranted = SiwcScopePolicy.permitsInference(credentials.scopes),
+            planUsageEnabled = credentials.planUsageEnabled,
+            sessionValidity = sessionValidity,
+            inferenceAvailability = inferenceAvailability
+        )
+    }
 
     suspend fun connect(activity: Activity): SiwcConnectionResult {
         return try {
@@ -164,7 +198,7 @@ class SiwcOAuthClient(context: android.content.Context) {
                             "code_verifier" to verifier,
                             "resource" to API_RESOURCE
                         )
-                    )
+                    ).body
 
                     val accessToken = tokenResponse.optString("access_token")
                     val idToken = tokenResponse.optString("id_token")
@@ -186,16 +220,24 @@ class SiwcOAuthClient(context: android.content.Context) {
                     }
 
                     val claims = validateIdToken(idToken, issuedClientId, nonce)
+                    val newSubject = claims.getString("sub")
+                    if (!SiwcAuthorizationPolicy.sameIdentity(previous?.subject, newSubject)) {
+                        return@withContext SiwcConnectionResult.Failed(
+                            "La cuenta autorizada no coincide con la identidad guardada en JARVIS. Se han conservado las credenciales anteriores; no se ha sustituido la cuenta."
+                        )
+                    }
+                    hostStore.recordAuthorizationOutcome(
+                        authenticated = true,
+                        permissionsGranted = SiwcScopePolicy.permitsInference(grantedScopes)
+                    )
                     if (!SiwcScopePolicy.permitsInference(grantedScopes)) {
-                        credentialStore.clear()
                         return@withContext SiwcConnectionResult.PermissionsNotGranted(
-                            "La cuenta se ha autenticado, pero OpenAI no concedió chatgpt.tokens.use.direct y resource.invoke. JARVIS mantiene la IA desconectada."
+                            "La cuenta se ha autenticado, pero OpenAI no concedió chatgpt.tokens.use.direct y resource.invoke. No se han modificado las credenciales anteriores y la inferencia permanece desactivada."
                         )
                     }
                     if (!SiwcScopePolicy.supportsPersistentSession(grantedScopes) || refreshToken.isBlank()) {
-                        credentialStore.clear()
                         return@withContext SiwcConnectionResult.PermissionsNotGranted(
-                            "La autorización no incluye los permisos necesarios para mantener una sesión renovable. JARVIS no activará la inferencia."
+                            "La autorización no incluye los permisos necesarios para mantener una sesión renovable. No se han modificado las credenciales anteriores y JARVIS no activará la inferencia."
                         )
                     }
 
@@ -211,13 +253,17 @@ class SiwcOAuthClient(context: android.content.Context) {
                         SiwcCredentials(
                             clientId = issuedClientId,
                             email = email,
-                            subject = claims.getString("sub"),
+                            subject = newSubject,
                             idToken = idToken,
                             accessToken = accessToken,
                             refreshToken = refreshToken,
                             expiresAtEpochSeconds = System.currentTimeMillis() / 1000L + expiresIn,
                             scopes = grantedScopes
                         )
+                    )
+                    hostStore.recordAuthorizationOutcome(
+                        authenticated = true,
+                        permissionsGranted = true
                     )
                     SiwcConnectionResult.Connected(email)
                 }
@@ -262,22 +308,31 @@ class SiwcOAuthClient(context: android.content.Context) {
                     "refresh_token" to current.refreshToken,
                     "resource" to API_RESOURCE
                 )
-            )
-        } catch (error: Exception) {
-            val message = error.message.orEmpty()
-            if (message.contains("invalid_grant", ignoreCase = true) ||
-                message.contains("invalid_refresh_token", ignoreCase = true) ||
-                message.contains("refresh_token_expired", ignoreCase = true) ||
-                message.contains("refresh_token_invalidated", ignoreCase = true) ||
-                message.contains("refresh_token_reused", ignoreCase = true)
-            ) {
+            ).body
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: SiwcOAuthHttpException) {
+            if (SiwcAuthorizationPolicy.invalidatesRefreshToken(error.status, error.errorCode)) {
                 credentialStore.clear()
                 throw SiwcSessionException(
                     "La sesión renovable ya no es válida. Reconecta ChatGPT manualmente desde JARVIS."
                 )
             }
+            if (SiwcAuthorizationPolicy.isSubscriptionSharingIneligible(error.status, error.errorCode)) {
+                credentialStore.disablePlanUsage()
+                throw SiwcSessionException(
+                    "OpenAI indica que la cuenta no es elegible para uso del plan. La autenticación y las credenciales se conservan.",
+                    SiwcInferenceAvailability.USER_NOT_ELIGIBLE
+                )
+            }
             throw SiwcSessionException(
-                "No se pudo renovar la sesión. Se conservaron las credenciales; inténtalo más tarde."
+                "OpenAI rechazó la renovación (HTTP ${error.status}, ${error.errorCode.ifBlank { "sin código" }}). Se conservaron las credenciales; no se repetirá automáticamente.",
+                if (error.status == 403) SiwcInferenceAvailability.POLICY_BLOCKED else null
+            )
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            throw SiwcSessionException(
+                "No se pudo renovar la sesión por un fallo de red o servicio. Se conservaron las credenciales; inténtalo más tarde."
             )
         }
 
@@ -292,18 +347,20 @@ class SiwcOAuthClient(context: android.content.Context) {
             ?.split(Regex("\\s+"))
             ?.filter { it.isNotBlank() }
             ?.toSet() ?: current.scopes
-        if (!SiwcScopePolicy.permitsInference(returnedScopes)) {
-            credentialStore.disablePlanUsage()
-            throw SiwcSessionException("OpenAI ya no concede permiso para usar el plan ChatGPT en JARVIS.")
-        }
-
         val updated = current.copy(
             accessToken = newAccessToken,
             refreshToken = newRefreshToken,
             expiresAtEpochSeconds = now + expiresIn,
-            scopes = returnedScopes
+            scopes = returnedScopes,
+            planUsageEnabled = current.planUsageEnabled &&
+                SiwcScopePolicy.permitsInference(returnedScopes)
         )
         credentialStore.write(updated)
+        if (!SiwcScopePolicy.permitsInference(returnedScopes)) {
+            throw SiwcSessionException(
+                "La sesión se ha renovado, pero OpenAI ya no concede los permisos de inferencia. Las credenciales renovadas se han conservado y JARVIS no enviará solicitudes."
+            )
+        }
         newAccessToken
     }
 
@@ -317,7 +374,10 @@ class SiwcOAuthClient(context: android.content.Context) {
      */
     suspend fun disconnect(): Boolean = withContext(Dispatchers.IO) {
         val current = credentialStore.read()
-        if (current == null) return@withContext true
+        if (current == null) {
+            hostStore.clearAuthorizationOutcome()
+            return@withContext true
+        }
         var confirmed = false
         try {
             val configuration = getJson(OIDC_CONFIGURATION)
@@ -332,11 +392,12 @@ class SiwcOAuthClient(context: android.content.Context) {
                 ),
                 acceptEmptyBody = true
             )
-            confirmed = response.optBoolean("revoked", false)
+            confirmed = SiwcAuthorizationPolicy.revocationSucceeded(response.status)
         } catch (_: Exception) {
             confirmed = false
         } finally {
             credentialStore.clear()
+            hostStore.clearAuthorizationOutcome()
         }
         confirmed
     }
@@ -465,11 +526,16 @@ class SiwcOAuthClient(context: android.content.Context) {
         }
     }
 
+    private data class OAuthHttpResponse(
+        val status: Int,
+        val body: JSONObject
+    )
+
     private fun postForm(
         endpoint: String,
         fields: Map<String, String>,
         acceptEmptyBody: Boolean = false
-    ): JSONObject {
+    ): OAuthHttpResponse {
         require(endpoint.startsWith("https://auth.openai.com/"))
         val connection = URL(endpoint).openConnection() as HttpsURLConnection
         connection.requestMethod = "POST"
@@ -490,15 +556,14 @@ class SiwcOAuthClient(context: android.content.Context) {
                 val errorJson = runCatching { JSONObject(responseText) }.getOrNull()
                 val code = errorJson?.optString("error").orEmpty()
                 val description = errorJson?.optString("error_description").orEmpty()
-                throw IllegalStateException(
-                    listOf(code, description).filter { it.isNotBlank() }.joinToString(": ")
-                        .ifBlank { "OpenAI devolvió HTTP $status." }
-                )
+                throw SiwcOAuthHttpException(status, code, description)
             }
-            if (responseText.isBlank() && acceptEmptyBody) {
-                return JSONObject().put("revoked", true)
+            val json = if (acceptEmptyBody || responseText.isBlank()) {
+                JSONObject()
+            } else {
+                JSONObject(responseText)
             }
-            return JSONObject(responseText)
+            return OAuthHttpResponse(status, json)
         } finally {
             connection.disconnect()
         }
@@ -533,6 +598,15 @@ class SiwcOAuthClient(context: android.content.Context) {
             first.toByteArray(StandardCharsets.UTF_8),
             second.toByteArray(StandardCharsets.UTF_8)
         )
+
+    private class SiwcOAuthHttpException(
+        val status: Int,
+        val errorCode: String,
+        description: String
+    ) : Exception(
+        listOf(errorCode, description).filter { it.isNotBlank() }.joinToString(": ")
+            .ifBlank { "OpenAI devolvió HTTP $status." }
+    )
 
     private data class Callback(
         val code: String?,

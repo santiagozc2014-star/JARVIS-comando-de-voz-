@@ -56,9 +56,35 @@ class SiwcHostStore(context: Context) {
         }
     }
 
+    fun recordAuthorizationOutcome(authenticated: Boolean, permissionsGranted: Boolean) {
+        check(
+            preferences.edit()
+                .putBoolean(KEY_AUTHENTICATED, authenticated)
+                .putBoolean(KEY_PERMISSIONS_GRANTED, permissionsGranted)
+                .commit()
+        ) { "No se pudo guardar el estado de autorización SIWC." }
+    }
+
+    fun lastAuthenticationCompleted(): Boolean =
+        preferences.getBoolean(KEY_AUTHENTICATED, false)
+
+    fun lastPermissionsGranted(): Boolean =
+        preferences.getBoolean(KEY_PERMISSIONS_GRANTED, false)
+
+    fun clearAuthorizationOutcome() {
+        check(
+            preferences.edit()
+                .remove(KEY_AUTHENTICATED)
+                .remove(KEY_PERMISSIONS_GRANTED)
+                .commit()
+        ) { "No se pudo borrar el estado de autorización SIWC." }
+    }
+
     private companion object {
         const val KEY_HOST_ID = "ext_agent_host_id"
         const val KEY_CLIENT_ID = "issued_client_id"
+        const val KEY_AUTHENTICATED = "last_authentication_completed"
+        const val KEY_PERMISSIONS_GRANTED = "last_permissions_granted"
     }
 }
 
