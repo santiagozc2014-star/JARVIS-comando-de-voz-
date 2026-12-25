@@ -1,5 +1,6 @@
 package com.jarvis.wakeword.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -95,6 +96,8 @@ class ConversationRepository(
         try {
             historyStore?.write(messages.toList())
             persistenceWarning = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             persistenceWarning = "No se pudo guardar el historial cifrado en este dispositivo."
         }
