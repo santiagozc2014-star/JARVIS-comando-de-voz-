@@ -1,63 +1,104 @@
-# Estado de Sign in with ChatGPT (SIWC) para JARVIS
+# Sign in with ChatGPT OSS — integración Android de JARVIS
 
-**Estado: proveedor no conectado; no se ha iniciado OAuth.**
+**Estado de esta rama:** integración Kotlin preparada; conexión desactivada por defecto. No se ha iniciado OAuth, no se han obtenido tokens y no se ha enviado ninguna solicitud de inferencia.
 
-## Capacidades y permisos
+## Alcance y límites de compatibilidad
 
-La documentación de OpenAI separa dos capacidades:
+OpenAI documenta SIWC para aplicaciones open source y herramientas locales, pero no publica un SDK Kotlin/Android ni certifica expresamente una aplicación Android nativa. JARVIS implementa el protocolo documentado con APIs Android y Java estándar. Es una adaptación técnica, no una plataforma Android oficialmente validada.
 
-- **Identidad:** `openid profile email`.
-- **Uso del plan ChatGPT en Responses API:** `offline_access resource.invoke chatgpt.tokens.use.direct`.
+Los componentes protocolarios respaldados por la documentación son:
 
-La identidad por sí sola no habilita inferencia. JARVIS solo podría activar un proveedor después de validar el ID token y confirmar que el token concede `chatgpt.tokens.use.direct` y `resource.invoke`.
-
-## Elegibilidad: no inferirla solo por el tipo de cuenta
-
-La guía rápida de OpenAI describe usuarios Plus y Pro elegibles para el uso del plan. El Help Center también indica que las herramientas open-source compatibles pueden estar disponibles para todos los usuarios de ChatGPT. La documentación de OSS, además, contempla que la autorización pueda no conceder el permiso de plan.
-
-Por tanto, el tipo de plan por sí solo no permite confirmar que JARVIS vaya a ser admitido. La comprobación fiable se produce al revisar los scopes concedidos y la respuesta real del servicio. OpenAI documenta el error `subscription_sharing_user_not_eligible` (403) para casos en los que el usuario, workspace o política no permiten ese uso.
-
-No se ha abierto el navegador, iniciado una sesión, solicitado permisos ni obtenido tokens. No se ha realizado ninguna petición de inferencia. El bloqueo es preventivo: no se activará ni se presentará como disponible una conexión cuya elegibilidad no haya sido confirmada.
-
-## Decisión actual
-
-1. Se conserva `NotConfiguredAiProvider` como proveedor activo.
-2. No se simulan respuestas ni se envían mensajes a OpenAI.
-3. No se añaden API keys, contraseñas ni client secrets.
-4. No se solicita al usuario compartir credenciales ni realizar pagos.
-5. No se consulta el historial privado de ChatGPT: SIWC no concede ese acceso.
-6. La ruta SIWC OSS queda como posible integración futura, siempre con conexión desactivada por defecto, consentimiento explícito, comprobación de scopes y manejo del error de elegibilidad.
-
-## Alternativas oficiales consideradas
-
-- **SIWC OSS:** única ruta OpenAI documentada para apps open-source que puede evitar una API key convencional y un client secret. Sigue dependiendo del consentimiento y de que OpenAI autorice el uso del plan.
-- **OpenAI API key:** es un secreto de autenticación; no debe incorporarse al APK, al repositorio ni a una aplicación cliente. Descartada para este MVP.
-- **Workload identity federation:** opción para cargas de trabajo con proveedor de identidad y configuración de servicio; no proporciona una conexión autónoma sin infraestructura ni credenciales de workload.
-- **Abrir la aplicación ChatGPT:** no es una API oficial de conversación para que JARVIS envíe prompts y reciba respuestas estructuradas.
-
-No se encontró una alternativa oficial de OpenAI que permita inferencia desde esta app Android sin autorización de usuario ni credenciales.
-
-## Requisitos para una futura integración SIWC OSS
-
-- Registro dinámico inicial con `client_id=dynamic_agent_client`; guardar y reutilizar el `client_id` emitido.
-- `ext_agent_host_id` estable por instalación.
+- Registro inicial con `client_id=dynamic_agent_client`; el `client_id` emitido por OpenAI se conserva para el siguiente inicio de sesión.
+- `ext_agent_host_id` estable por instalación, generado como UUIDv4 con prefijo `urn:uuid:`.
 - Authorization Code + PKCE S256, con `state` y OIDC `nonce` nuevos por intento.
-- Callback loopback HTTP en `127.0.0.1`, usando exactamente la misma URI en autorización e intercambio.
-- Validación JWKS, issuer, audience, expiración y nonce del ID token.
-- Activar inferencia solo con scopes concedidos suficientes.
-- Tokens protegidos localmente; nunca en código fuente, logs, URLs, GitHub o conversaciones.
-- Renovación serializada y sustitución atómica del refresh token rotatorio.
-- Tratar `access_denied`, `invalid_grant`, expiración, revocación y `subscription_sharing_user_not_eligible` sin bucles ni fallback de pago.
-- Usar `store: false` cuando la API y el flujo lo permitan; no enviar memoria local salvo autorización específica futura.
+- Navegador externo y callback HTTP loopback en `127.0.0.1`, ruta `/auth/callback`.
+- Scopes solicitados: `openid profile email offline_access resource.invoke chatgpt.tokens.use.direct`.
+- Recurso: `https://api.openai.com/v1`.
+- Intercambio del código con el `client_id` emitido, el mismo `redirect_uri` y el PKCE verifier.
+- Validación del ID token mediante JWKS RS256, issuer, audience, expiración, nonce y subject.
+- Renovación OAuth con refresh token rotatorio y revocación del refresh token.
+- Cifrado AES-GCM de credenciales mediante una clave de Android Keystore y escritura atómica.
 
-## Referencias oficiales
+La aplicación usa el puerto loopback 1455 para el callback. El listener se enlaza exclusivamente a `127.0.0.1`; no se abre a la red local. El listener permanece en el proceso de la aplicación mientras el navegador está abierto. Android puede terminar procesos en segundo plano, por lo que la continuidad del callback y la recuperación tras interrupciones requieren pruebas físicas. Si el listener se pierde, el intento falla y el usuario puede iniciarlo manualmente de nuevo.
 
-- [OpenAI SIWC Quickstart](https://developers.openai.com/siwc/quickstart)
-- [OpenAI OSS overview](https://developers.openai.com/siwc/token-sharing-open-source/)
-- [OpenAI OSS registration and sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
-- [OpenAI accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
-- [OpenAI errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
-- [OpenAI Help Center: Using your ChatGPT plan in other apps and sites](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)
-- [OpenAI API authentication](https://developers.openai.com/api/reference/overview/)
+## Autorización y elegibilidad
+
+La conexión solo comienza cuando el usuario pulsa **Conectar ChatGPT** en JARVIS y confirma el aviso. El navegador externo muestra el inicio de sesión, registro y consentimiento de OpenAI.
+
+JARVIS no activa inferencia por el mero hecho de recibir un ID token. Exige que la respuesta del token conceda tanto:
+
+- `chatgpt.tokens.use.direct`
+- `resource.invoke`
+
+También exige `openid` y `offline_access` para validar identidad y mantener una sesión renovable. Si faltan los permisos de inferencia o el refresh token, JARVIS descarta los tokens y conserva `NotConfiguredAiProvider` como fallback. El `client_id` emitido se conserva para que una nueva autorización pueda ser iniciada manualmente.
+
+El estado de cuenta o plan no se adivina. Una respuesta 403 con `subscription_sharing_user_not_eligible` detiene el uso del proveedor, revoca la sesión cuando es posible y elimina los tokens locales. No hay reintentos automáticos ni bucles OAuth. Los errores 401, 403, 429 y 503 se muestran sin cambiar a otro método de facturación.
+
+## Privacidad y almacenamiento
+
+- No se utilizan endpoints privados de ChatGPT, cookies, sesiones del navegador ni scraping.
+- No se accede a conversaciones privadas ni a la memoria de ChatGPT.
+- No se incluyen API keys, client secrets, contraseñas ni tokens en el código o GitHub.
+- Los access, refresh e ID tokens se guardan cifrados con AES-GCM y Android Keystore.
+- Los tokens nunca se escriben en logs, analytics, URLs ni mensajes de diagnóstico.
+- `ext_agent_host_id` y el `client_id` emitido se guardan como identificadores, no como credenciales.
+- La memoria local estructurada de JARVIS no se añade a la solicitud de IA.
+- Después de autorizar, JARVIS transmite el mensaje actual y hasta 40 mensajes anteriores de la conversación local para proporcionar contexto. El aviso de conexión lo explica antes de abrir el navegador.
+- El historial persistente local sigue siendo opt-in y cifrado.
+
+El uso del plan consume la cuota aplicable a la cuenta. Si el usuario ya tiene habilitado por separado el uso de créditos para aplicaciones, podrían consumirse esos créditos. JARVIS no modifica esa preferencia, no compra créditos y no solicita pagos. El usuario debe revisar sus límites de uso antes de autorizar.
+
+## Responses API soportada
+
+La integración usa exclusivamente:
+
+- `GET https://api.openai.com/v1/models` para obtener los modelos visibles para la cuenta.
+- `POST https://api.openai.com/v1/responses` para inferencia.
+- Token OAuth como Bearer token.
+- `store: false` y `stream: true` en cada solicitud HTTP de inferencia.
+- `input` como array con el contexto conversacional explícito.
+- Lectura de eventos SSE hasta `response.completed`.
+
+Se selecciona el primer modelo devuelto con `visibility=list`; no existe todavía selector manual de modelos.
+
+Limitaciones documentadas del flujo de plan usage en preview:
+
+- No se usa `previous_response_id` por HTTP; el historial necesario se reenvía en `input`.
+- No se envían mensajes explícitos de rol `system`; la integración utiliza roles user/assistant.
+- No se envían campos no admitidos como `background`, `conversation`, `metadata`, `temperature`, `top_p`, `truncation` o `user`.
+- No están soportados en este flujo Image Generation, File Search, Code Interpreter, computer use nativo, hosted MCP/connectors, Responses `tool_search`, Files API, transcripción API ni entradas de audio/vídeo.
+- JARVIS no envía audio: la entrada de voz existente se transcribe localmente mediante el servicio de reconocimiento de Android y el texto se envía solo al pulsar Enviar tras conectar.
+
+## Renovación y desconexión
+
+Los access tokens duran aproximadamente una hora. Los refresh tokens tienen una vida documentada de 30 días y rotan tras cada renovación correcta. JARVIS serializa las renovaciones y reemplaza access token, refresh token y expiración en una sola escritura cifrada.
+
+Al desconectar, JARVIS intenta revocar el refresh token usando el endpoint publicado por el documento OIDC. Después elimina siempre las credenciales locales. Si no puede confirmar la revocación remota, lo indica al usuario y recomienda desconectar también desde los ajustes de ChatGPT. El identificador del registro y el host ID se conservan para una posible autorización futura iniciada manualmente.
+
+## Verificación pendiente
+
+No se ha ejecutado Gradle, Android Lint, JUnit, build APK ni pruebas en el Samsung Galaxy A30s. El entorno de trabajo carece de Gradle, Android SDK y ADB. Antes de activar la integración como funcional deben verificarse:
+
+1. Compilación, Lint y pruebas unitarias en un entorno Android/Gradle.
+2. Listener loopback y retorno del navegador en Android 11.
+3. Continuidad del proceso al cambiar a Chrome y volver a JARVIS.
+4. Registro inicial dinámico y reautorización con el client ID emitido.
+5. Validación de ID token con JWKS real.
+6. Cifrado, persistencia, rotación y revocación de tokens.
+7. Respuestas SSE, límites, errores de elegibilidad y desconexión.
+8. Ausencia de tokens en logs, archivos no cifrados y repositorio.
+
+Hasta completar esas comprobaciones, la integración debe considerarse **implementación no validada**. No se ha declarado ninguna conexión real ni elegibilidad de cuenta.
+
+## Documentación oficial
+
+- [SIWC OSS overview](https://developers.openai.com/siwc/token-sharing-open-source)
+- [Registration and sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
+- [Accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
+- [Models and inference](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)
+- [Preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+- [Errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)
+- [OpenID configuration](https://auth.openai.com/.well-known/openid-configuration)
+- [OpenAI Cookbook: Sign in with ChatGPT](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)
 
 **Revisión:** 25-12-2026.

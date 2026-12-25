@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -20,7 +21,9 @@ import com.jarvis.wakeword.ai.AiResult
 import com.jarvis.wakeword.ai.ConversationMessage
 import com.jarvis.wakeword.ai.ConversationRepository
 import com.jarvis.wakeword.ai.EncryptedConversationHistoryStore
-import com.jarvis.wakeword.ai.NotConfiguredAiProvider
+import com.jarvis.wakeword.ai.SiwcResponsesAiProvider
+import com.jarvis.wakeword.ai.siwc.SiwcConnectionResult
+import com.jarvis.wakeword.ai.siwc.SiwcOAuthClient
 import com.jarvis.wakeword.memory.EncryptedMemoryStore
 import com.jarvis.wakeword.memory.MemoryContextFormatter
 import com.jarvis.wakeword.memory.MemoryRepository
@@ -45,15 +48,20 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var stopSpeechButton: Button
     private lateinit var speechStatus: TextView
     private lateinit var memoryContextStatus: TextView
+    private lateinit var providerStatus: TextView
+    private lateinit var connectAiButton: Button
+    private lateinit var disconnectAiButton: Button
 
     private var voiceInputController: VoiceInputController? = null
     private var isSending = false
     private var ttsReady = false
     private var lastAssistantResponse: String = ""
     private var ttsController: JarvisTextToSpeechController? = null
+    private val siwcClient by lazy { SiwcOAuthClient(applicationContext) }
+    private val siwcProvider by lazy { SiwcResponsesAiProvider(applicationContext) }
     private val conversation by lazy {
         ConversationRepository(
-            NotConfiguredAiProvider(),
+            siwcProvider,
             EncryptedConversationHistoryStore(this)
         )
     }
@@ -91,9 +99,12 @@ class ChatActivity : AppCompatActivity() {
         stopSpeechButton = findViewById(R.id.chatStopSpeech)
         speechStatus = findViewById(R.id.chatSpeechStatus)
         memoryContextStatus = findViewById(R.id.chatMemoryContextStatus)
-
-        findViewById<TextView>(R.id.chatProviderStatus).text =
-            "Proveedor: ${conversation.providerName} · No conectado"
+        providerStatus = findViewById(R.id.chatProviderStatus)
+        connectAiButton = findViewById(R.id.chatConnectAi)
+        disconnectAiButton = findViewById(R.id.chatDisconnectAi)
+        updateSiwcStatus()
+        connectAiButton.setOnClickListener { confirmConnectChatGPT() }
+        disconnectAiButton.setOnClickListener { confirmDisconnectChatGPT() }
 
         saveHistoryCheck.isChecked =
             memoryPreferences.getBoolean(KEY_SAVE_HISTORY, false)
@@ -161,6 +172,103 @@ class ChatActivity : AppCompatActivity() {
             // asking the user to begin a one-shot recognition session.
             window.decorView.post { requestVoiceInput() }
         }
+    }
+
+    private fun updateSiwcStatus() {
+        val connected = siwcClient.isConnected()
+        providerStatus.text = if (connected) {
+            "Autorización SIWC guardada · elegibilidad del plan pendiente de validación"
+        } else {
+            "Proveedor: no conectado · NotConfiguredAiProvider activo"
+        }
+        disconnectAiButton.visibility = if (connected) View.VISIBLE else View.GONE
+        connectAiButton.text = if (connected) "Reautorizar ChatGPT" else "Continuar con ChatGPT"
+    }
+
+    private fun confirmConnectChatGPT() {
+        AlertDialog.Builder(this)
+            .setTitle("Autorizar ChatGPT plan usage")
+            .setMessage(
+                "JARVIS abrirá el navegador para que revises y autorices los permisos en OpenAI. " +
+                    "Si completas la autorización, los mensajes que envíes y hasta 40 mensajes previos de esta conversación podrán transmitirse a Responses API. " +
+                    "Los recuerdos de la memoria local no se envían. Las solicitudes consumen el uso disponible de tu plan; si tu cuenta tiene activado por separado el uso de créditos, podrían consumirse esos créditos. " +
+                    "JARVIS no realizará compras ni activará pagos. Puedes cancelar ahora o desconectar la cuenta después."
+            )
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Continuar") { _, _ -> connectChatGPT() }
+            .show()
+    }
+
+    private fun connectChatGPT() {
+        connectAiButton.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                when (val result = siwcClient.connect(this@ChatActivity)) {
+                    is SiwcConnectionResult.Connected -> {
+                        updateSiwcStatus()
+                        val accountLabel = result.email.ifBlank { "cuenta autorizada" }
+                        addMessage("SISTEMA", "Autorización SIWC guardada para $accountLabel. La elegibilidad del plan se comprobará al usar Responses API.")
+                        Toast.makeText(this@ChatActivity, "ChatGPT plan usage conectado.", Toast.LENGTH_LONG).show()
+                    }
+                    is SiwcConnectionResult.PermissionsNotGranted -> {
+                        updateSiwcStatus()
+                        AlertDialog.Builder(this@ChatActivity)
+                            .setTitle("Permiso de uso del plan no concedido")
+                            .setMessage(result.message)
+                            .setPositiveButton("Aceptar", null)
+                            .show()
+                    }
+                    SiwcConnectionResult.Cancelled -> {
+                        Toast.makeText(this@ChatActivity, "Autorización cancelada. JARVIS sigue desconectado.", Toast.LENGTH_LONG).show()
+                    }
+                    is SiwcConnectionResult.Failed -> {
+                        AlertDialog.Builder(this@ChatActivity)
+                            .setTitle("No se pudo conectar")
+                            .setMessage(result.message)
+                            .setPositiveButton("Aceptar", null)
+                            .show()
+                    }
+                }
+            } finally {
+                connectAiButton.isEnabled = true
+                updateSiwcStatus()
+            }
+        }
+    }
+
+    private fun confirmDisconnectChatGPT() {
+        AlertDialog.Builder(this)
+            .setTitle("Desconectar ChatGPT")
+            .setMessage("JARVIS dejará de enviar solicitudes y eliminará los tokens locales. Intentará revocar la sesión renovable en OpenAI.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Desconectar") { _, _ ->
+                disconnectAiButton.isEnabled = false
+                lifecycleScope.launch {
+                    try {
+                        val remoteRevocationConfirmed = siwcClient.disconnect()
+                        updateSiwcStatus()
+                        val message = if (remoteRevocationConfirmed) {
+                            "Sesión revocada y credenciales locales eliminadas."
+                        } else {
+                            "Credenciales locales eliminadas, pero no se pudo confirmar la revocación remota. Puedes desconectar JARVIS desde los ajustes de ChatGPT."
+                        }
+                        AlertDialog.Builder(this@ChatActivity)
+                            .setTitle("Conexión desconectada")
+                            .setMessage(message)
+                            .setPositiveButton("Aceptar", null)
+                            .show()
+                    } finally {
+                        disconnectAiButton.isEnabled = true
+                        updateSiwcStatus()
+                    }
+                }
+            }
+            .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateSiwcStatus()
     }
 
     private fun requestVoiceInput() {
@@ -318,6 +426,7 @@ class ChatActivity : AppCompatActivity() {
                 isSending = false
                 sendButton.isEnabled = true
                 micButton.isEnabled = true
+                updateSiwcStatus()
             }
         }
     }
@@ -376,7 +485,11 @@ class ChatActivity : AppCompatActivity() {
         addMessage(
             "SISTEMA",
             "El reconocimiento de voz en español está disponible mediante el servicio configurado en Android. " +
-                "La conexión de inteligencia artificial todavía no está autorizada ni configurada."
+                if (siwcClient.isConnected()) {
+                "Autorización SIWC guardada. La disponibilidad del plan se confirmará al enviar una solicitud."
+            } else {
+                "La IA permanece desconectada hasta que autorices expresamente ChatGPT plan usage desde JARVIS."
+            }
         )
     }
 

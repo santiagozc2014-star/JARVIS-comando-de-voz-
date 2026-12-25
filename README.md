@@ -17,6 +17,7 @@ Esta configuración mantiene `targetSdk 30` para el dispositivo Android 11 proba
 - Memoria estructurada local con cifrado, búsqueda, edición y borrado. El contexto relacionado se limita a tres recuerdos y 1.800 caracteres y se muestra solo en el dispositivo; no se transmite a ningún proveedor.
 - Control de sensibilidad desde la pantalla.
 - WakeLock parcial con límite de seguridad de 6 horas.
+- Conexión opcional SIWC OSS con autorización explícita desde JARVIS, tokens cifrados en Android Keystore y proveedor independiente detrás de `AiProvider`.
 - Compilación del APK mediante GitHub Actions.
 - Verificación criptográfica del APK con `apksigner`, huella del certificado y suma SHA-256 antes de publicar el artefacto.
 
@@ -60,7 +61,7 @@ La creación y custodia del keystore debe realizarla un adulto responsable. Debe
 
 En la revisión del 22-11-2026 se confirmó que el certificado del APK de la ejecución #87 es distinto al del APK de la ejecución #72. Android rechazará el nuevo APK como actualización de aquella instalación. **No desinstales la versión que ya funciona ni instales este APK encima.** Desinstalar puede borrar los datos locales. La clave privada temporal de la ejecución antigua no está disponible; antes de migrar habrá que acordar una instalación segura y conservar los datos que se quieran mantener.
 
-La pantalla de conversación nativa sigue usando `NotConfiguredAiProvider`: es una interfaz local, no un asistente conectado a un modelo. No genera respuestas ficticias ni envía mensajes a un proveedor de IA. La integración de IA queda bloqueada por la elegibilidad documentada de Sign in with ChatGPT y no se sustituye por una conexión insegura. El reconocimiento de voz utiliza el servicio que Android tenga configurado y puede ser remoto; se solicita confirmación antes de cada sesión. La lectura TTS solo comienza al pulsar **Leer respuesta**.
+La pantalla de conversación usa `SiwcResponsesAiProvider` detrás de `AiProvider`, con `NotConfiguredAiProvider` como fallback seguro. La conexión SIWC OSS está desactivada por defecto y solo se inicia desde JARVIS con confirmación explícita. La inferencia requiere que OpenAI conceda `chatgpt.tokens.use.direct` y `resource.invoke`; si faltan, JARVIS no envía solicitudes. La implementación Android aún no se ha validado en un dispositivo real ni compilado en este entorno. El reconocimiento de voz utiliza el servicio que Android tenga configurado y puede ser remoto; se solicita confirmación antes de cada sesión. La lectura TTS solo comienza al pulsar **Leer respuesta**.
 
 En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto `JARVISWakeWord-debug-apk` cuando la ejecución termine correctamente.
 
@@ -91,5 +92,5 @@ Proyecto experimental. La validación final de reconocimiento de voz y apertura 
 - La memoria solo conserva recuerdos guardados expresamente por el usuario. La búsqueda local puede mostrar hasta tres coincidencias con un máximo de 1.800 caracteres; ese contexto no se incorpora a solicitudes de red.
 - El historial conversacional se guarda únicamente si el usuario activa la casilla correspondiente. Al desactivarla se elimina la copia persistente; borrar el historial elimina también el contenido en memoria de la sesión.
 - El formato del historial cifrado incorpora versión y mantiene lectura compatible con el formato anterior.
-- El proveedor de IA permanece desconectado. No se afirma que la aplicación pueda mantener una conversación inteligente hasta que exista una integración autorizada y verificable.
+- La integración SIWC OSS está disponible en el código, pero no conectada por defecto. Requiere autorización explícita, scopes de plan concedidos y validación en Android antes de considerarla funcional.
 - Las pruebas unitarias nuevas cubren selección de idioma TTS, límites del contexto local, deduplicación de recuerdos y serialización de solicitudes conversacionales. Deben ejecutarse en un entorno Android/Gradle antes de considerar el build verificado.

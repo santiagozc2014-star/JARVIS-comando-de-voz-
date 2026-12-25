@@ -84,3 +84,21 @@ No se declara ningún build ni test como superado. El workflow actual de GitHub 
 - No se ha validado la recuperación física de Android Keystore después de restauración, reinstalación o cambio de dispositivo.
 - La validación final de «Hey JARVIS» requiere el dispositivo real y sus ajustes de batería/permisos.
 
+
+
+## Actualización 25-12-2026 — Sign in with ChatGPT OSS para Android
+
+Se ha preparado una implementación nativa Kotlin del flujo SIWC OSS en `ai/siwc` y un proveedor `SiwcResponsesAiProvider` detrás de la interfaz `AiProvider`.
+
+- La conexión está desactivada por defecto y solo empieza desde el botón de JARVIS con confirmación explícita.
+- Implementa registro dinámico, host ID UUIDv4 persistente, Authorization Code + PKCE, state, nonce, callback loopback, intercambio de tokens y validación ID token/JWKS RS256.
+- Los tokens se cifran con AES-GCM y Android Keystore; se implementan renovación serializada y revocación.
+- El proveedor solo admite inferencia si el token concede `chatgpt.tokens.use.direct` y `resource.invoke`; si no, usa `NotConfiguredAiProvider`.
+- La inferencia utiliza únicamente Responses API pública, con `store=false`, `stream=true`, contexto explícito y modelo visible de la cuenta.
+- Los errores de elegibilidad 403 detienen el proveedor, cierran la sesión local y no provocan reintentos ni OAuth automático.
+- El aviso de conexión explica que se envían el mensaje actual y hasta 40 mensajes previos, pero no la memoria local. También advierte del uso de cuota y del posible consumo de créditos si la cuenta ya lo permite.
+- No se ha iniciado OAuth, no se han obtenido tokens, no se ha verificado elegibilidad y no se ha enviado inferencia.
+- La documentación OpenAI no certifica expresamente Android nativo; el protocolo se ha adaptado con APIs estándar. El callback loopback y la supervivencia del proceso requieren validación física.
+- No se ha ejecutado Gradle, Lint, JUnit ni APK build en esta rama. No hay validación en el Samsung Galaxy A30s.
+
+Consultar `docs/OAUTH_IMPLEMENTATION_BLOCKER.md` para el alcance, limitaciones oficiales, privacidad y checklist de validación.
