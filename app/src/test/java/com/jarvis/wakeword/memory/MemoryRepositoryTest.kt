@@ -182,6 +182,19 @@ class MemoryRepositoryTest {
     }
 
     @Test
+    fun updateDoesNotCreateDuplicateOfAnotherMemory() = runBlocking {
+        val repository = repository(FakeMemoryStore())
+        val first = repository.add("Uno", "Contenido uno")
+        val second = repository.add("Dos", "Contenido dos")
+
+        val result = repository.update(second.id, " UNO ", " contenido uno ")
+
+        assertEquals(first.id, result?.id)
+        assertEquals(2, repository.all().size)
+        assertEquals("Dos", repository.all().first { it.id == second.id }.title)
+    }
+
+    @Test
     fun updateUnknownIdReturnsNull() = runBlocking {
         val repository = repository(FakeMemoryStore())
         assertNull(repository.update("missing", "Título", "Contenido"))
