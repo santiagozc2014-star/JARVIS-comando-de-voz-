@@ -23,9 +23,11 @@ object SiwcAuthorizationPolicy {
             previousSubject == newSubject
     }
 
+    fun isSubscriptionSharingIneligibleCode(errorCode: String): Boolean =
+        errorCode == SUBSCRIPTION_SHARING_USER_NOT_ELIGIBLE
+
     fun isSubscriptionSharingIneligible(httpStatus: Int, errorCode: String): Boolean =
-        httpStatus == 403 &&
-            errorCode == SUBSCRIPTION_SHARING_USER_NOT_ELIGIBLE
+        httpStatus == 403 && isSubscriptionSharingIneligibleCode(errorCode)
 
     fun invalidatesRefreshToken(httpStatus: Int, errorCode: String): Boolean =
         httpStatus in 400..499 && errorCode in invalidRefreshGrantCodes

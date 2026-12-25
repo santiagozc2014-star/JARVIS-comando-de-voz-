@@ -79,6 +79,14 @@ class SiwcScopePolicyTest {
                 "subscription_sharing_user_not_eligible"
             )
         )
+        assertTrue(
+            SiwcAuthorizationPolicy.isSubscriptionSharingIneligibleCode(
+                "subscription_sharing_user_not_eligible"
+            )
+        )
+        assertFalse(
+            SiwcAuthorizationPolicy.isSubscriptionSharingIneligibleCode("region_not_supported")
+        )
     }
 
     @Test

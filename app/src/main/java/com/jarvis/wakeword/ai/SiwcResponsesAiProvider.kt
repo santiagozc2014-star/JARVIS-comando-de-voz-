@@ -190,7 +190,7 @@ class SiwcResponsesAiProvider(context: Context) : AiProvider {
                                 ?: event.optJSONObject("error")
                             val code = nested?.optString("code").orEmpty()
                             val message = nested?.optString("message").orEmpty()
-                            if (SiwcAuthorizationPolicy.isSubscriptionSharingIneligible(403, code)) {
+                            if (SiwcAuthorizationPolicy.isSubscriptionSharingIneligibleCode(code)) {
                                 userNotEligible = true
                                 failure = "OpenAI indica que esta cuenta, espacio de trabajo o política de cuenta no es elegible. Se conservará la autenticación, pero se deshabilitará el uso del plan."
                             } else {
