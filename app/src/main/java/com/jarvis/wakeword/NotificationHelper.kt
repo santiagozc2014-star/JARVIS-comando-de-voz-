@@ -88,37 +88,33 @@ object NotificationHelper {
     }
 
     fun showDetectionNotification(context: Context) {
-        // Use the exact same package launch intent as the app's working manual
-        // "Open ChatGPT" button. ACTION_ASSIST is not consistently routed by
-        // Samsung One UI when invoked from a notification PendingIntent.
-        val chatGptIntent = context.packageManager
-            .getLaunchIntentForPackage("com.openai.chatgpt")
-        val chatGptAvailable = chatGptIntent != null
-        val openChatGpt = chatGptIntent ?: Intent(context, MainActivity::class.java)
-
-        openChatGpt.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
-        )
+        val openJarvisChat = Intent(context, ChatActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
+            putExtra(ChatActivity.EXTRA_START_VOICE_INPUT, true)
+        }
 
         val pending = PendingIntent.getActivity(
-            context, 2002, openChatGpt,
+            context, 2002, openJarvisChat,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(context, DETECTION_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, DETECTION_CHANNEL_ID)
             .setContentTitle("Hey JARVIS detectado")
-            .setContentText(if (chatGptAvailable) "Toca aquí para abrir ChatGPT" else "Toca aquí para abrir JARVIS")
+            .setContentText("Toca aquí para abrir la conversación de JARVIS")
             .setSmallIcon(R.drawable.ic_jarvis)
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
 
         context.getSystemService(NotificationManager::class.java)
-            .notify(DETECTION_NOTIFICATION_ID, builder.build())
+            .notify(DETECTION_NOTIFICATION_ID, notification)
     }
 
     fun showErrorNotification(context: Context, message: String) {

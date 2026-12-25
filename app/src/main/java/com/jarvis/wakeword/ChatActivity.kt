@@ -1,5 +1,7 @@
 package com.jarvis.wakeword
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -9,8 +11,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.jarvis.wakeword.ai.AiResult
 import com.jarvis.wakeword.ai.ConversationMessage
@@ -21,7 +25,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * Native conversation screen with opt-in, encrypted local history.
+ * Native conversation screen with opt-in, encrypted local history and
+ * user-triggered, one-shot Android speech recognition.
  */
 class ChatActivity : AppCompatActivity() {
 
@@ -29,9 +34,13 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var input: EditText
     private lateinit var scroll: ScrollView
     private lateinit var sendButton: Button
+    private lateinit var micButton: Button
+    private lateinit var voiceStatus: TextView
     private lateinit var saveHistoryCheck: CheckBox
     private lateinit var clearHistoryButton: Button
 
+    private var voiceInputController: VoiceInputController? = null
+    private var isSending = false
     private val conversation by lazy {
         ConversationRepository(
             NotConfiguredAiProvider(),
@@ -43,6 +52,17 @@ class ChatActivity : AppCompatActivity() {
         getSharedPreferences("jarvis_memory", MODE_PRIVATE)
     }
 
+    private val requestMicrophonePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startVoiceRecognition()
+        } else {
+            voiceStatus.text = "Permiso de micrófono denegado."
+            Toast.makeText(this, "JARVIS necesita permiso de micrófono para transcribir una orden.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_chat)
@@ -51,6 +71,8 @@ class ChatActivity : AppCompatActivity() {
         input = findViewById(R.id.chatInput)
         scroll = findViewById(R.id.chatScroll)
         sendButton = findViewById(R.id.chatSendButton)
+        micButton = findViewById(R.id.chatMicButton)
+        voiceStatus = findViewById(R.id.chatVoiceStatus)
         saveHistoryCheck = findViewById(R.id.chatSaveHistory)
         clearHistoryButton = findViewById(R.id.chatClearHistory)
 
@@ -61,6 +83,13 @@ class ChatActivity : AppCompatActivity() {
             memoryPreferences.getBoolean(KEY_SAVE_HISTORY, false)
 
         sendButton.setOnClickListener { sendMessage() }
+        micButton.setOnClickListener {
+            if (voiceInputController?.isListening == true) {
+                stopVoiceRecognition()
+            } else {
+                requestVoiceInput()
+            }
+        }
         saveHistoryCheck.setOnCheckedChangeListener { _, enabled ->
             setHistoryPersistence(enabled)
         }
@@ -71,6 +100,87 @@ class ChatActivity : AppCompatActivity() {
         } else {
             showInitialMessages()
         }
+
+        if (intent.getBooleanExtra(EXTRA_START_VOICE_INPUT, false)) {
+            // Wait until the native conversation screen is visible before
+            // asking the user to begin a one-shot recognition session.
+            window.decorView.post { requestVoiceInput() }
+        }
+    }
+
+    private fun requestVoiceInput() {
+        if (!VoiceInputController.isRecognitionAvailable(this)) {
+            voiceStatus.text = "No hay servicio de reconocimiento disponible."
+            Toast.makeText(this, "Configura un servicio de reconocimiento de voz en Android.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Privacidad del reconocimiento de voz")
+            .setMessage(
+                "JARVIS utilizará el servicio de reconocimiento configurado en Android para transcribir esta orden en español. " +
+                    "Según el servicio y sus ajustes, el audio podría procesarse en servidores remotos. " +
+                    "Esta aplicación no puede garantizar el reconocimiento sin conexión. " +
+                    "La escucha solo comenzará cuando pulses Continuar."
+            )
+            .setNegativeButton("Cancelar") { _, _ ->
+                voiceStatus.text = "Reconocimiento de voz cancelado."
+            }
+            .setPositiveButton("Continuar") { _, _ ->
+                val permissionGranted = ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+
+                if (permissionGranted) {
+                    startVoiceRecognition()
+                } else {
+                    requestMicrophonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+            .show()
+    }
+
+    private fun startVoiceRecognition() {
+        if (!VoiceInputController.isRecognitionAvailable(this)) {
+            voiceStatus.text = "El servicio de reconocimiento dejó de estar disponible."
+            return
+        }
+
+        stopVoiceRecognition(updateStatus = false)
+        val controller = VoiceInputController(this, object : VoiceInputController.Listener {
+            override fun onStatus(message: String) {
+                voiceStatus.text = message
+                micButton.text = "Cancelar escucha"
+            }
+
+            override fun onResult(text: String) {
+                voiceInputController = null
+                voiceStatus.text = "Transcripción recibida."
+                input.setText(text)
+                input.setSelection(input.text.length)
+                sendMessage()
+            }
+
+            override fun onError(message: String) {
+                voiceInputController = null
+                voiceStatus.text = message
+                micButton.text = "Hablar"
+            }
+        })
+        voiceInputController = controller
+
+        if (!controller.start()) {
+            voiceInputController = null
+            micButton.text = "Hablar"
+        }
+    }
+
+    private fun stopVoiceRecognition(updateStatus: Boolean = true) {
+        voiceInputController?.release()
+        voiceInputController = null
+        micButton.text = "Hablar"
+        if (updateStatus) voiceStatus.text = "Reconocimiento detenido."
     }
 
     private fun setHistoryPersistence(enabled: Boolean) {
@@ -114,11 +224,13 @@ class ChatActivity : AppCompatActivity() {
 
     private fun sendMessage() {
         val message = input.text.toString().trim()
-        if (message.isEmpty() || !sendButton.isEnabled) return
+        if (message.isEmpty() || isSending) return
 
         addMessage("TÚ", message)
         input.text.clear()
+        isSending = true
         sendButton.isEnabled = false
+        micButton.isEnabled = false
 
         lifecycleScope.launch {
             try {
@@ -136,7 +248,9 @@ class ChatActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 addMessage("SISTEMA", "No se pudo procesar el mensaje. No se ha confirmado ninguna conexión.")
             } finally {
+                isSending = false
                 sendButton.isEnabled = true
+                micButton.isEnabled = true
             }
         }
     }
@@ -187,10 +301,11 @@ class ChatActivity : AppCompatActivity() {
 
     private fun showInitialMessages() {
         transcript.removeAllViews()
-        addMessage("JARVIS", "Buenos días, Santi. Interfaz conversacional inicializada.")
+        addMessage("JARVIS", "Interfaz conversacional inicializada.")
         addMessage(
             "SISTEMA",
-            "La conexión oficial con ChatGPT todavía está pendiente. Esta pantalla no simula respuestas de inteligencia artificial."
+            "El reconocimiento de voz en español está disponible mediante el servicio configurado en Android. " +
+                "La conexión de inteligencia artificial todavía no está autorizada ni configurada."
         )
     }
 
@@ -211,7 +326,18 @@ class ChatActivity : AppCompatActivity() {
         scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
-    private companion object {
-        const val KEY_SAVE_HISTORY = "save_history"
+    override fun onStop() {
+        stopVoiceRecognition(updateStatus = false)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        stopVoiceRecognition(updateStatus = false)
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_START_VOICE_INPUT = "com.jarvis.wakeword.START_VOICE_INPUT"
+        private const val KEY_SAVE_HISTORY = "save_history"
     }
 }

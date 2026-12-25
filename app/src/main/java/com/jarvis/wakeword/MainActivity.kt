@@ -23,7 +23,6 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var btnToggle: Button
-    private lateinit var btnTestChatGpt: Button
     private lateinit var btnOpenJarvisChat: Button
     private lateinit var thresholdSeek: SeekBar
     private lateinit var thresholdLabel: TextView
@@ -85,7 +84,6 @@ class MainActivity : AppCompatActivity() {
 
         statusText = findViewById(R.id.statusText)
         btnToggle = findViewById(R.id.btnToggle)
-        btnTestChatGpt = findViewById(R.id.btnTestChatGpt)
         btnOpenJarvisChat = findViewById(R.id.btnOpenJarvisChat)
         findViewById<Button>(R.id.btnOpenMemory).setOnClickListener {
             startActivity(Intent(this, MemoryActivity::class.java))
@@ -127,12 +125,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, ChatActivity::class.java))
         }
 
-        btnTestChatGpt.setOnClickListener {
-            val ok = ChatGPTLauncher.launch(this)
-            if (!ok) {
-                Toast.makeText(this, "ChatGPT no está instalado o no se pudo abrir", Toast.LENGTH_LONG).show()
-            }
-        }
+
 
         isServiceRunning = WakeWordService.isMarkedListening()
         engineState = WakeWordService.getMarkedEngineState(this)

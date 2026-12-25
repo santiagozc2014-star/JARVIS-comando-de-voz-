@@ -10,8 +10,8 @@ Esta configuración mantiene `targetSdk 30` para el dispositivo Android 11 proba
 - Detección local con el modelo `HEY_JARVIS` (openWakeWord + ONNX Runtime).
 - Vibración corta al detectar la frase.
 - La vibración la genera una sola vez la aplicación; el canal de notificación de detección no añade una segunda vibración.
-- Intenta invocar el asistente configurado en Android; si esa solicitud falla, prueba abrir ChatGPT y, como último recurso, Play Store.
-- Siempre muestra una notificación de detección. El usuario ya ha confirmado en el Galaxy A30s que tocarla abre ChatGPT.
+- Si JARVIS está seleccionado como asistente predeterminado, solicita una sesión nativa; en caso contrario, conserva una notificación para abrir la conversación propia de JARVIS.
+- Siempre muestra una notificación de detección. Al tocarla se abre la conversación nativa de JARVIS y se solicita reconocimiento de voz tras mostrar un aviso de privacidad.
 - Control de sensibilidad desde la pantalla.
 - WakeLock parcial con límite de seguridad de 6 horas.
 - Compilación del APK mediante GitHub Actions.
@@ -32,7 +32,7 @@ La ruta de notificación sí está comprobada en el teléfono: al tocar el aviso
 3. Ajusta la sensibilidad según el entorno.
 4. Pulsa **Iniciar escucha continua**.
 5. Di «Hey Jarvis».
-6. Si Android no abre ChatGPT automáticamente, toca la notificación de detección.
+6. Si Android no abre automáticamente la conversación nativa, toca la notificación de detección.
 
 En Samsung, configura **Ajustes → Aplicaciones → JARVIS Wake Word → Batería → Sin restricciones** si el sistema detiene el servicio. La escucha continua consume batería y debe permanecer visible mediante su notificación.
 
@@ -66,7 +66,7 @@ En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto
 - `MainActivity.kt` — interfaz, permisos, sensibilidad y estado.
 - `WakeWordService.kt` — escucha, vibración, WakeLock y notificación.
 - `WakeWordDetector.kt` — integración del motor openWakeWord.
-- `ChatGPTLauncher.kt` — solicitudes de apertura.
+- `JarvisVoiceInteractionSession.kt` — apertura de la conversación nativa.
 - `LaunchRequestPolicy.kt` — orden de intentos y resultado comunicado.
 - `NotificationHelper.kt` — notificaciones de escucha y detección.
 

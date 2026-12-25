@@ -6,6 +6,7 @@ package com.jarvis.wakeword
  */
 enum class LaunchRequestResult(val userMessage: String) {
     SYSTEM_ASSISTANT_SESSION_REQUESTED("Android recibió la solicitud mediante la sesión de asistente. Apertura pendiente de confirmación."),
+    CHAT_ACTIVITY_NOTIFICATION_FALLBACK("Toca la notificación para abrir la conversación de JARVIS."),
     CHATGPT_REQUESTED("Android recibió la solicitud de abrir ChatGPT. La apertura no está confirmada."),
     ASSIST_REQUESTED("Android recibió la solicitud del asistente. La apertura no está confirmada."),
     PLAY_STORE_REQUESTED("Se solicitó abrir Play Store porque ChatGPT no está disponible."),

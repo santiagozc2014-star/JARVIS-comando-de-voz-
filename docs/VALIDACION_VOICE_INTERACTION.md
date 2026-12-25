@@ -11,7 +11,7 @@ No instalar un APK de depuración como actualización de la instalación existen
 - [ ] Generar un APK release firmado con el keystore estable del proyecto.
 - [ ] Comprobar que el certificado coincide con el de la instalación que se pretende actualizar.
 - [ ] Si no coincide, detener la prueba de actualización y preparar una instalación paralela con otro applicationId, sin borrar la aplicación actual.
-- [ ] Confirmar que ChatGPT está instalado y abre manualmente.
+- [ ] Confirmar que la conversación nativa de JARVIS está instalado y abre manualmente.
 - [ ] Conceder a JARVIS el permiso de micrófono.
 - [ ] Abrir JARVIS y comprobar que la pantalla informa del estado real del rol de asistente.
 
@@ -28,10 +28,10 @@ Realizar cada escenario varias veces y anotar el resultado:
 
 | Escenario | Resultado esperado |
 | --- | --- |
-| Pantalla encendida, JARVIS seleccionado | La detección solicita una sesión de asistente Android; la sesión intenta abrir ChatGPT |
+| Pantalla encendida, JARVIS seleccionado | La detección solicita una sesión de asistente Android; la sesión intenta abrir la conversación nativa de JARVIS |
 | Pantalla apagada, JARVIS seleccionado | Android puede diferir o bloquear la actividad; la notificación debe seguir siendo el mecanismo de recuperación |
 | JARVIS no seleccionado | Se utiliza la ruta de apertura anterior |
-| ChatGPT no instalado | Se abre la pantalla de JARVIS como destino alternativo |
+| la conversación nativa de JARVIS no instalado | Se abre la pantalla de JARVIS como destino alternativo |
 | JARVIS detenido antes de procesar una detección pendiente | La apertura pendiente se cancela |
 | Permiso de micrófono denegado | La escucha no debe iniciarse |
 
@@ -40,10 +40,10 @@ Para cada detección, verificar por separado:
 - vibración;
 - aparición de la notificación;
 - resultado de la solicitud de sesión;
-- apertura real de ChatGPT;
-- si ChatGPT entra o no en modo voz.
+- apertura real de la conversación nativa de JARVIS;
+- si la conversación nativa de JARVIS entra o no en modo voz.
 
-Una solicitud aceptada por Android **no demuestra** que la actividad se haya mostrado. Abrir ChatGPT tampoco demuestra que se haya iniciado una conversación de voz.
+Una solicitud aceptada por Android **no demuestra** que la actividad se haya mostrado. Abrir `ChatActivity` tampoco demuestra que se haya iniciado una conversación de voz.
 
 ## Diagnóstico
 
@@ -57,7 +57,7 @@ Mensajes importantes:
 - `VoiceInteractionService listo`: el servicio de asistente recibió `onReady`.
 - `Detección enviada a la sesión de asistente del sistema`: el puente envió el broadcast interno.
 - `Solicitud de sesión de voz enviada al sistema`: se llamó a `showSession`; no confirma que la sesión haya abierto la aplicación.
-- `Solicitud de apertura enviada desde la sesión de asistente`: se llamó a `startAssistantActivity`; no confirma que ChatGPT se mostrara.
+- `Solicitud de apertura enviada desde la sesión de asistente`: se llamó a `startAssistantActivity`; no confirma que la conversación nativa de JARVIS se mostrara.
 - `JARVIS no es el asistente predeterminado`: se tomó la ruta anterior.
 
 No desactivar las restricciones de seguridad de Android ni ocultar el indicador de micrófono para conseguir una apertura automática. Si el sistema bloquea la apertura en segundo plano, conservar la notificación como alternativa controlada por el usuario.
@@ -68,7 +68,7 @@ La integración se considerará validada en el Galaxy A30s solo cuando:
 1. Android permita seleccionar JARVIS como asistente predeterminado.
 2. El servicio reciba `onReady` y permanezca disponible durante las pruebas.
 3. Una detección real llegue al receptor y provoque la creación de la sesión.
-4. La sesión solicite la apertura de ChatGPT mediante la API de asistente.
+4. La sesión solicite la apertura de la conversación nativa de JARVIS mediante la API de asistente.
 5. El resultado se compruebe visualmente en el dispositivo, con pantalla encendida y apagada por separado.
 6. El fallback de notificación siga funcionando cuando la apertura automática no ocurra.
 
