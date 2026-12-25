@@ -71,7 +71,7 @@ class JarvisTextToSpeechController(context: Context, private val listener: Liste
     fun speak(text: String): Boolean {
         val normalized = text.trim()
         if (!ready || released || normalized.isEmpty()) return false
-        stop()
+        stopInternal(notifyListener = false)
         val id = "jarvis-tts-" + (++utteranceCounter)
         activeUtteranceId = id
         val result = engine?.speak(normalized, TextToSpeech.QUEUE_FLUSH, Bundle(), id) ?: TextToSpeech.ERROR
@@ -83,7 +83,14 @@ class JarvisTextToSpeechController(context: Context, private val listener: Liste
         return true
     }
 
-    fun stop() { activeUtteranceId = null; engine?.stop() }
+    fun stop() { stopInternal(notifyListener = true) }
+
+    private fun stopInternal(notifyListener: Boolean) {
+        val wasActive = activeUtteranceId != null
+        activeUtteranceId = null
+        engine?.stop()
+        if (wasActive && notifyListener) notifyMain { listener.onStopped() }
+    }
 
     fun shutdown() {
         if (released) return
