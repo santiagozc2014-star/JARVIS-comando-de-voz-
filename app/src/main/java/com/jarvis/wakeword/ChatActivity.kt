@@ -21,6 +21,9 @@ import com.jarvis.wakeword.ai.ConversationMessage
 import com.jarvis.wakeword.ai.ConversationRepository
 import com.jarvis.wakeword.ai.EncryptedConversationHistoryStore
 import com.jarvis.wakeword.ai.NotConfiguredAiProvider
+import com.jarvis.wakeword.memory.EncryptedMemoryStore
+import com.jarvis.wakeword.memory.MemoryContextFormatter
+import com.jarvis.wakeword.memory.MemoryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -38,15 +41,24 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var voiceStatus: TextView
     private lateinit var saveHistoryCheck: CheckBox
     private lateinit var clearHistoryButton: Button
+    private lateinit var readResponseButton: Button
+    private lateinit var stopSpeechButton: Button
+    private lateinit var speechStatus: TextView
+    private lateinit var memoryContextStatus: TextView
 
     private var voiceInputController: VoiceInputController? = null
     private var isSending = false
+    private var ttsReady = false
+    private var lastAssistantResponse: String = ""
+    private var ttsController: JarvisTextToSpeechController? = null
     private val conversation by lazy {
         ConversationRepository(
             NotConfiguredAiProvider(),
             EncryptedConversationHistoryStore(this)
         )
     }
+
+    private val memoryRepository by lazy { MemoryRepository(EncryptedMemoryStore(applicationContext)) }
 
     private val memoryPreferences by lazy {
         getSharedPreferences("jarvis_memory", MODE_PRIVATE)
@@ -75,6 +87,10 @@ class ChatActivity : AppCompatActivity() {
         voiceStatus = findViewById(R.id.chatVoiceStatus)
         saveHistoryCheck = findViewById(R.id.chatSaveHistory)
         clearHistoryButton = findViewById(R.id.chatClearHistory)
+        readResponseButton = findViewById(R.id.chatReadResponse)
+        stopSpeechButton = findViewById(R.id.chatStopSpeech)
+        speechStatus = findViewById(R.id.chatSpeechStatus)
+        memoryContextStatus = findViewById(R.id.chatMemoryContextStatus)
 
         findViewById<TextView>(R.id.chatProviderStatus).text =
             "Proveedor: ${conversation.providerName} · No conectado"
@@ -83,6 +99,45 @@ class ChatActivity : AppCompatActivity() {
             memoryPreferences.getBoolean(KEY_SAVE_HISTORY, false)
 
         sendButton.setOnClickListener { sendMessage() }
+        readResponseButton.isEnabled = false
+        stopSpeechButton.isEnabled = false
+        readResponseButton.setOnClickListener {
+            val response = lastAssistantResponse
+            if (response.isNotBlank() && ttsReady) {
+                if (ttsController?.speak(response) != true) speechStatus.text = "No se pudo iniciar la lectura."
+            } else {
+                speechStatus.text = "Todavía no hay una respuesta de JARVIS disponible para leer."
+            }
+        }
+        stopSpeechButton.setOnClickListener { ttsController?.stop() }
+        ttsController = JarvisTextToSpeechController(applicationContext, object : JarvisTextToSpeechController.Listener {
+            override fun onReady(languageTag: String) {
+                ttsReady = true
+                speechStatus.text = "Voz disponible ($languageTag). La lectura es manual."
+                readResponseButton.isEnabled = lastAssistantResponse.isNotBlank()
+            }
+            override fun onUnavailable(reason: String) {
+                ttsReady = false
+                speechStatus.text = reason
+                readResponseButton.isEnabled = false
+            }
+            override fun onStarted() {
+                speechStatus.text = "Leyendo respuesta…"
+                stopSpeechButton.isEnabled = true
+            }
+            override fun onCompleted() {
+                speechStatus.text = "Lectura completada."
+                stopSpeechButton.isEnabled = false
+            }
+            override fun onStopped() {
+                speechStatus.text = "Lectura detenida."
+                stopSpeechButton.isEnabled = false
+            }
+            override fun onError(reason: String) {
+                speechStatus.text = reason
+                stopSpeechButton.isEnabled = false
+            }
+        })
         micButton.setOnClickListener {
             if (voiceInputController?.isListening == true) {
                 stopVoiceRecognition()
@@ -234,8 +289,20 @@ class ChatActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
+                val localContext = try {
+                    MemoryContextFormatter.format(memoryRepository.search(message, limit = MemoryContextFormatter.MAX_ITEMS))
+                } catch (_: Exception) {
+                    ""
+                }
+                memoryContextStatus.text = if (localContext.isBlank()) {
+                    "Memoria local: sin coincidencias. Ningún recuerdo se envía a servidores."
+                } else {
+                    "Contexto local relacionado (solo en este dispositivo):\n$localContext\nNo se ha enviado a ningún servidor."
+                }
                 when (val result = conversation.send(message)) {
                     is AiResult.Success -> {
+                        lastAssistantResponse = result.text
+                        readResponseButton.isEnabled = ttsReady && lastAssistantResponse.isNotBlank()
                         addMessage("JARVIS", result.text)
                         conversation.persistenceWarning?.let {
                             Toast.makeText(this@ChatActivity, it, Toast.LENGTH_LONG).show()
@@ -286,6 +353,8 @@ class ChatActivity : AppCompatActivity() {
     private fun renderHistory() {
         transcript.removeAllViews()
         val history = conversation.history()
+        lastAssistantResponse = history.lastOrNull { it.role == ConversationMessage.Role.ASSISTANT }?.content.orEmpty()
+        readResponseButton.isEnabled = ttsReady && lastAssistantResponse.isNotBlank()
         if (history.isEmpty()) {
             showInitialMessages()
             return
@@ -300,6 +369,8 @@ class ChatActivity : AppCompatActivity() {
     }
 
     private fun showInitialMessages() {
+        lastAssistantResponse = ""
+        readResponseButton.isEnabled = false
         transcript.removeAllViews()
         addMessage("JARVIS", "Interfaz conversacional inicializada.")
         addMessage(
@@ -328,11 +399,14 @@ class ChatActivity : AppCompatActivity() {
 
     override fun onStop() {
         stopVoiceRecognition(updateStatus = false)
+        ttsController?.stop()
         super.onStop()
     }
 
     override fun onDestroy() {
         stopVoiceRecognition(updateStatus = false)
+        ttsController?.shutdown()
+        ttsController = null
         super.onDestroy()
     }
 
