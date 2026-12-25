@@ -66,6 +66,46 @@
         android:textSize="12sp"
         android:paddingBottom="6dp" />
 
+    <TextView
+        android:id="@+id/chatMemoryContextStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="4"
+        android:ellipsize="end"
+        android:text="La memoria relacionada se consulta solo localmente."
+        android:textColor="@color/jarvis_muted"
+        android:textSize="11sp"
+        android:paddingBottom="4dp" />
+
+    <TextView
+        android:id="@+id/chatSpeechStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Texto a voz: inicializando."
+        android:textColor="@color/jarvis_muted"
+        android:textSize="12sp"
+        android:paddingBottom="4dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/chatReadResponse"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Leer respuesta" />
+
+        <Button
+            android:id="@+id/chatStopSpeech"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Detener voz" />
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
