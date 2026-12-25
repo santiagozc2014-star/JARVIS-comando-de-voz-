@@ -1,6 +1,11 @@
 package com.jarvis.wakeword.ai
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -85,6 +90,53 @@ class ConversationRepositoryTest {
         repository.enablePersistence()
 
         assertEquals(store.saved, repository.history())
+    }
+
+    @Test
+    fun concurrentSendsAreSerializedAndAllSuccessfulTurnsAreRetained() = runBlocking {
+        val active = AtomicInteger(0)
+        val maximumActive = AtomicInteger(0)
+        val provider = object : AiProvider {
+            override val displayName = "Serialized test provider"
+            override suspend fun reply(
+                conversation: List<ConversationMessage>,
+                userMessage: String
+            ): AiResult {
+                val now = active.incrementAndGet()
+                maximumActive.updateAndGet { previous -> maxOf(previous, now) }
+                delay(10)
+                active.decrementAndGet()
+                return AiResult.Success("Respuesta")
+            }
+        }
+        val repository = ConversationRepository(provider)
+
+        coroutineScope {
+            (1..8).map { index -> async { repository.send("Mensaje $index") } }.awaitAll()
+        }
+
+        assertEquals(1, maximumActive.get())
+        assertEquals(16, repository.history().size)
+    }
+
+    @Test
+    fun providerReceivesOnlyTheMostRecentFortyContextMessages() = runBlocking {
+        var receivedContextSize = -1
+        val provider = object : AiProvider {
+            override val displayName = "Context limit test provider"
+            override suspend fun reply(
+                conversation: List<ConversationMessage>,
+                userMessage: String
+            ): AiResult {
+                receivedContextSize = conversation.size
+                return AiResult.Success("OK")
+            }
+        }
+        val repository = ConversationRepository(provider)
+        repeat(25) { repository.send("Mensaje $it") }
+
+        assertEquals(40, receivedContextSize)
+        assertEquals(50, repository.history().size)
     }
 
     private fun replyingProvider() = object : AiProvider {
