@@ -21,9 +21,9 @@ class JarvisTextToSpeechController(context: Context, private val listener: Liste
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var engine: TextToSpeech? = null
-    private var ready = false
-    private var released = false
-    private var activeUtteranceId: String? = null
+    @Volatile private var ready = false
+    @Volatile private var released = false
+    @Volatile private var activeUtteranceId: String? = null
     private var utteranceCounter = 0L
 
     init { engine = TextToSpeech(context.applicationContext, this) }
