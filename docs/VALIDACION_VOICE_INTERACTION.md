@@ -73,3 +73,36 @@ La integración se considerará validada en el Galaxy A30s solo cuando:
 6. El fallback de notificación siga funcionando cuando la apertura automática no ocurra.
 
 Registrar versión de Android, versión de One UI, versión de JARVIS, huella del certificado, fecha y resultados. No registrar audio, mensajes privados ni tokens.
+
+
+## Pruebas pendientes de TTS (Android TextToSpeech)
+
+Estas comprobaciones requieren el teléfono o un emulador Android con un motor TTS instalado. La lectura no debe comenzar automáticamente.
+
+| Escenario | Resultado esperado |
+| --- | --- |
+| Voz española es-ES instalada | El estado indica voz disponible y preferencia es-ES |
+| Solo otra variante española instalada | Se selecciona la variante disponible y se informa el idioma |
+| Sin voces españolas instaladas | Se informa el impedimento; la respuesta escrita sigue disponible |
+| Pulsar «Leer respuesta» | Se inicia una sola reproducción de la última respuesta real de JARVIS |
+| Pulsar «Detener voz» durante lectura | La reproducción se detiene y el estado cambia |
+| Pulsar «Leer respuesta» repetidamente | La lectura anterior se sustituye; no se solapan voces |
+| Salir de la pantalla durante lectura | El motor se detiene |
+| Motor TTS falla al inicializar | Se muestra el error y la interfaz escrita permanece operativa |
+
+## Pruebas pendientes de memoria e historial
+
+| Escenario | Resultado esperado |
+| --- | --- |
+| Historial desactivado | No se persisten nuevas conversaciones |
+| Activar historial | Se restaura la copia cifrada y las siguientes conversaciones se guardan |
+| Desactivar historial | Se elimina la copia persistente; la sesión actual permanece en memoria hasta cerrar/limpiar |
+| Borrar historial | Se elimina la copia local y el contexto de la sesión |
+| Memoria local | Crear, buscar, editar y borrar un recuerdo; comprobar que no se envía por red |
+| Borrar toda la memoria | Se eliminan todos los recuerdos tras confirmación |
+| Recuerdo duplicado | Crear o editar con título y contenido equivalentes no crea una segunda entrada |
+| Contexto de memoria | Como máximo tres recuerdos y 1.800 caracteres; solo se muestra localmente |
+| Archivo de historial antiguo | Se lee el formato anterior y las siguientes escrituras usan el formato versionado |
+| Archivo corrupto o clave no disponible | Se muestra un error; no se inventan ni reconstruyen datos |
+
+No ejecutar pruebas destructivas de almacenamiento en la instalación que se usa a diario sin una copia de seguridad previa. La validación real de Android Keystore y AtomicFile requiere un entorno de prueba dedicado.
