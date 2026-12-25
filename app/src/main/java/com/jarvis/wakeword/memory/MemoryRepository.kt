@@ -68,6 +68,13 @@ class MemoryRepository(
         require(cleanTitle.isNotEmpty()) { "El título de la memoria no puede estar vacío." }
         require(cleanContent.isNotEmpty()) { "El contenido de la memoria no puede estar vacío." }
 
+        val duplicate = entries.values.firstOrNull {
+            it.id != id &&
+                normalize(it.title) == normalize(cleanTitle) &&
+                normalize(it.content) == normalize(cleanContent)
+        }
+        if (duplicate != null) return@withLock duplicate
+
         val updated = previous.copy(
             title = cleanTitle,
             content = cleanContent,
