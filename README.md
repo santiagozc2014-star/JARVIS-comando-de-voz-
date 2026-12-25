@@ -12,6 +12,9 @@ Esta configuración mantiene `targetSdk 30` para el dispositivo Android 11 proba
 - La vibración la genera una sola vez la aplicación; el canal de notificación de detección no añade una segunda vibración.
 - Si JARVIS está seleccionado como asistente predeterminado, solicita una sesión nativa; en caso contrario, conserva una notificación para abrir la conversación propia de JARVIS.
 - Siempre muestra una notificación de detección. Al tocarla se abre la conversación nativa de JARVIS y se solicita reconocimiento de voz tras mostrar un aviso de privacidad.
+- Lectura manual de respuestas mediante Android TextToSpeech: prioriza una voz española `es-ES`, detecta variantes instaladas y permite detener la reproducción. No se reproduce nada automáticamente.
+- Historial conversacional cifrado y opcional con AES-GCM y clave protegida por Android Keystore; permite activar/desactivar el guardado y borrar la copia local.
+- Memoria estructurada local con cifrado, búsqueda, edición y borrado. El contexto relacionado se limita a tres recuerdos y 1.800 caracteres y se muestra solo en el dispositivo; no se transmite a ningún proveedor.
 - Control de sensibilidad desde la pantalla.
 - WakeLock parcial con límite de seguridad de 6 horas.
 - Compilación del APK mediante GitHub Actions.
@@ -57,7 +60,7 @@ La creación y custodia del keystore debe realizarla un adulto responsable. Debe
 
 En la revisión del 22-11-2026 se confirmó que el certificado del APK de la ejecución #87 es distinto al del APK de la ejecución #72. Android rechazará el nuevo APK como actualización de aquella instalación. **No desinstales la versión que ya funciona ni instales este APK encima.** Desinstalar puede borrar los datos locales. La clave privada temporal de la ejecución antigua no está disponible; antes de migrar habrá que acordar una instalación segura y conservar los datos que se quieran mantener.
 
-La pantalla de conversación nativa sigue usando `NotConfiguredAiProvider`: es una interfaz local, no un asistente conectado a un modelo. No envía mensajes a un proveedor de IA. La integración real sigue pendiente de autorización y configuración. El reconocimiento de voz utiliza el servicio que Android tenga configurado y puede ser remoto.
+La pantalla de conversación nativa sigue usando `NotConfiguredAiProvider`: es una interfaz local, no un asistente conectado a un modelo. No genera respuestas ficticias ni envía mensajes a un proveedor de IA. La integración de IA queda bloqueada por la elegibilidad documentada de Sign in with ChatGPT y no se sustituye por una conexión insegura. El reconocimiento de voz utiliza el servicio que Android tenga configurado y puede ser remoto; se solicita confirmación antes de cada sesión. La lectura TTS solo comienza al pulsar **Leer respuesta**.
 
 En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto `JARVISWakeWord-debug-apk` cuando la ejecución termine correctamente.
 
@@ -69,6 +72,9 @@ En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto
 - `JarvisVoiceInteractionSession.kt` — apertura de la conversación nativa.
 - `LaunchRequestPolicy.kt` — orden de intentos y resultado comunicado.
 - `NotificationHelper.kt` — notificaciones de escucha y detección.
+- `JarvisTextToSpeechController.kt` — salida TTS manual, idioma español, cancelación y liberación del motor.
+- `MemoryRepository.kt` / `EncryptedMemoryStore.kt` — memoria local explícita cifrada con Android Keystore.
+- `ConversationRepository.kt` / `EncryptedConversationHistoryStore.kt` — historial opcional, serializado, acotado y cifrado.
 
 ## Licencias
 
@@ -77,3 +83,13 @@ En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto
 - Modelo HEY_JARVIS: CC BY-NC-SA 4.0 (uso no comercial).
 
 Proyecto experimental. La validación final de reconocimiento de voz y apertura debe realizarse en el Galaxy A30s real.
+
+## Voz, memoria y límites del MVP
+
+- La voz de salida usa el motor TTS instalado en Android. Se prefiere `es-ES`; si no está disponible, se acepta otra voz española instalada. Si no hay voz compatible, la respuesta escrita sigue disponible.
+- La lectura es manual y exclusiva: cada nueva reproducción sustituye la anterior, existe un control para detenerla y el motor se detiene al abandonar la pantalla.
+- La memoria solo conserva recuerdos guardados expresamente por el usuario. La búsqueda local puede mostrar hasta tres coincidencias con un máximo de 1.800 caracteres; ese contexto no se incorpora a solicitudes de red.
+- El historial conversacional se guarda únicamente si el usuario activa la casilla correspondiente. Al desactivarla se elimina la copia persistente; borrar el historial elimina también el contenido en memoria de la sesión.
+- El formato del historial cifrado incorpora versión y mantiene lectura compatible con el formato anterior.
+- El proveedor de IA permanece desconectado. No se afirma que la aplicación pueda mantener una conversación inteligente hasta que exista una integración autorizada y verificable.
+- Las pruebas unitarias nuevas cubren selección de idioma TTS, límites del contexto local, deduplicación de recuerdos y serialización de solicitudes conversacionales. Deben ejecutarse en un entorno Android/Gradle antes de considerar el build verificado.
