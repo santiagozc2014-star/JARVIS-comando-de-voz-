@@ -101,6 +101,8 @@ class EncryptedConversationHistoryStore(context: Context) : ConversationHistoryS
     private fun serialize(messages: List<ConversationMessage>): ByteArray {
         val buffer = ByteArrayOutputStream()
         DataOutputStream(buffer).use { output ->
+            output.writeInt(FORMAT_MAGIC)
+            output.writeInt(FORMAT_VERSION)
             output.writeInt(messages.size)
             messages.forEach { message ->
                 val content = message.content.toByteArray(Charsets.UTF_8)
@@ -115,7 +117,17 @@ class EncryptedConversationHistoryStore(context: Context) : ConversationHistoryS
 
     private fun deserialize(payload: ByteArray): List<ConversationMessage> {
         DataInputStream(ByteArrayInputStream(payload)).use { input ->
-            val count = input.readInt()
+            val firstField = input.readInt()
+            val count = if (firstField == FORMAT_MAGIC) {
+                val version = input.readInt()
+                if (version != FORMAT_VERSION) {
+                    throw IllegalStateException("La versión del historial no es compatible.")
+                }
+                input.readInt()
+            } else {
+                // Version 0 compatibility: the original format began with message count.
+                firstField
+            }
             if (count !in 0..MAX_MESSAGES) {
                 throw IllegalStateException("El historial contiene un número de mensajes no válido.")
             }
@@ -148,6 +160,8 @@ class EncryptedConversationHistoryStore(context: Context) : ConversationHistoryS
         const val GCM_TAG_BITS = 128
         const val GCM_TAG_BYTES = GCM_TAG_BITS / 8
         const val MAX_MESSAGES = 500
+        const val FORMAT_MAGIC = 0x4A434849
+        const val FORMAT_VERSION = 1
         const val MAX_MESSAGE_BYTES = 48 * 1024
         const val MAX_FILE_BYTES = 2 * 1024 * 1024
     }
