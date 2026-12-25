@@ -1,4 +1,4 @@
-# JARVIS Wake Word v2 — Escucha continua y apertura de ChatGPT
+# JARVIS Wake Word v2 — Escucha continua y conversación nativa
 
 Aplicación experimental para Samsung Galaxy A30s (Android 11 / API 30) que reconoce localmente «Hey Jarvis».
 
@@ -10,10 +10,14 @@ Esta configuración mantiene `targetSdk 30` para el dispositivo Android 11 proba
 - Detección local con el modelo `HEY_JARVIS` (openWakeWord + ONNX Runtime).
 - Vibración corta al detectar la frase.
 - La vibración la genera una sola vez la aplicación; el canal de notificación de detección no añade una segunda vibración.
-- Intenta invocar el asistente configurado en Android; si esa solicitud falla, prueba abrir ChatGPT y, como último recurso, Play Store.
-- Siempre muestra una notificación de detección. El usuario ya ha confirmado en el Galaxy A30s que tocarla abre ChatGPT.
+- Si JARVIS está seleccionado como asistente predeterminado, solicita una sesión nativa; en caso contrario, conserva una notificación para abrir la conversación propia de JARVIS.
+- Siempre muestra una notificación de detección. Al tocarla se abre la conversación nativa de JARVIS y se solicita reconocimiento de voz tras mostrar un aviso de privacidad.
+- Lectura manual de respuestas mediante Android TextToSpeech: prioriza una voz española `es-ES`, detecta variantes instaladas y permite detener la reproducción. No se reproduce nada automáticamente.
+- Historial conversacional cifrado y opcional con AES-GCM y clave protegida por Android Keystore; permite activar/desactivar el guardado y borrar la copia local.
+- Memoria estructurada local con cifrado, búsqueda, edición y borrado. El contexto relacionado se limita a tres recuerdos y 1.800 caracteres y se muestra solo en el dispositivo; no se transmite a ningún proveedor.
 - Control de sensibilidad desde la pantalla.
 - WakeLock parcial con límite de seguridad de 6 horas.
+- Conexión opcional SIWC OSS con autorización explícita desde JARVIS, tokens cifrados en Android Keystore y proveedor independiente detrás de `AiProvider`.
 - Compilación del APK mediante GitHub Actions.
 - Verificación criptográfica del APK con `apksigner`, huella del certificado y suma SHA-256 antes de publicar el artefacto.
 
@@ -21,18 +25,18 @@ Esta configuración mantiene `targetSdk 30` para el dispositivo Android 11 proba
 
 Android restringe la apertura de actividades desde segundo plano. Desde Android 10, un servicio en primer plano no obtiene por sí solo permiso para interrumpir al usuario abriendo otra aplicación. Además, el sistema puede bloquear una solicitud sin lanzar una excepción.
 
-Por eso, JARVIS distingue ahora entre «Android aceptó la solicitud» y «ChatGPT se abrió». La aplicación no afirma que ChatGPT se haya abierto automáticamente cuando no puede confirmarlo.
+JARVIS distingue entre una solicitud del sistema y la apertura real de una actividad. Si Android permite iniciar la sesión del asistente, esta solicita abrir `ChatActivity`. Si JARVIS no es el asistente predeterminado o Android bloquea la apertura desde segundo plano, la notificación de detección ofrece una ruta controlada por el usuario hacia la conversación nativa.
 
-La ruta de notificación sí está comprobada en el teléfono: al tocar el aviso de detección, se abre ChatGPT. En versiones compatibles de ChatGPT, la opción **Ajustes → Voz → Iniciar con voz** puede iniciar el modo de voz al abrir un chat nuevo o vacío. Su disponibilidad depende de la versión de la aplicación.
+Al entrar desde la detección, JARVIS muestra un aviso de privacidad antes de iniciar el reconocimiento de una sola orden. El servicio de reconocimiento configurado en Android puede procesar audio remotamente; no se garantiza funcionamiento sin conexión.
 
 ## Uso
 
-1. Instala ChatGPT desde Play Store.
-2. Abre JARVIS Wake Word y concede el permiso del micrófono.
-3. Ajusta la sensibilidad según el entorno.
-4. Pulsa **Iniciar escucha continua**.
-5. Di «Hey Jarvis».
-6. Si Android no abre ChatGPT automáticamente, toca la notificación de detección.
+1. Abre JARVIS Wake Word y concede el permiso del micrófono.
+2. Ajusta la sensibilidad según el entorno.
+3. Pulsa **Iniciar escucha continua**.
+4. Di «Hey Jarvis».
+5. Si Android no abre automáticamente `ChatActivity`, toca la notificación de detección.
+6. Lee el aviso de privacidad y pulsa **Continuar** para solicitar una transcripción de una sola orden en español.
 
 En Samsung, configura **Ajustes → Aplicaciones → JARVIS Wake Word → Batería → Sin restricciones** si el sistema detiene el servicio. La escucha continua consume batería y debe permanecer visible mediante su notificación.
 
@@ -57,7 +61,7 @@ La creación y custodia del keystore debe realizarla un adulto responsable. Debe
 
 En la revisión del 22-11-2026 se confirmó que el certificado del APK de la ejecución #87 es distinto al del APK de la ejecución #72. Android rechazará el nuevo APK como actualización de aquella instalación. **No desinstales la versión que ya funciona ni instales este APK encima.** Desinstalar puede borrar los datos locales. La clave privada temporal de la ejecución antigua no está disponible; antes de migrar habrá que acordar una instalación segura y conservar los datos que se quieran mantener.
 
-La pantalla de conversación nativa sigue usando `NotConfiguredAiProvider`: es una interfaz local, no un asistente conectado a ChatGPT. No envía mensajes ni audio a un modelo. La integración con IA requiere una arquitectura y credenciales autorizadas separadas.
+La pantalla de conversación usa `SiwcResponsesAiProvider` detrás de `AiProvider`, con `NotConfiguredAiProvider` como fallback seguro. La conexión SIWC OSS está desactivada por defecto y solo se inicia desde JARVIS con confirmación explícita. La inferencia requiere que OpenAI conceda `chatgpt.tokens.use.direct` y `resource.invoke`; si faltan, JARVIS no envía solicitudes. La reautorización exige la misma identidad OIDC, los errores de elegibilidad se distinguen de otros 403 sin borrar credenciales válidas y la interfaz separa autenticación, permisos, sesión e inferencia. La implementación Android aún no se ha validado en un dispositivo real ni compilado en este entorno. El reconocimiento de voz utiliza el servicio que Android tenga configurado y puede ser remoto; se solicita confirmación antes de cada sesión. La lectura TTS solo comienza al pulsar **Leer respuesta**.
 
 En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto `JARVISWakeWord-debug-apk` cuando la ejecución termine correctamente.
 
@@ -66,9 +70,12 @@ En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto
 - `MainActivity.kt` — interfaz, permisos, sensibilidad y estado.
 - `WakeWordService.kt` — escucha, vibración, WakeLock y notificación.
 - `WakeWordDetector.kt` — integración del motor openWakeWord.
-- `ChatGPTLauncher.kt` — solicitudes de apertura.
+- `JarvisVoiceInteractionSession.kt` — apertura de la conversación nativa.
 - `LaunchRequestPolicy.kt` — orden de intentos y resultado comunicado.
 - `NotificationHelper.kt` — notificaciones de escucha y detección.
+- `JarvisTextToSpeechController.kt` — salida TTS manual, idioma español, cancelación y liberación del motor.
+- `MemoryRepository.kt` / `EncryptedMemoryStore.kt` — memoria local explícita cifrada con Android Keystore.
+- `ConversationRepository.kt` / `EncryptedConversationHistoryStore.kt` — historial opcional, serializado, acotado y cifrado.
 
 ## Licencias
 
@@ -77,3 +84,13 @@ En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto
 - Modelo HEY_JARVIS: CC BY-NC-SA 4.0 (uso no comercial).
 
 Proyecto experimental. La validación final de reconocimiento de voz y apertura debe realizarse en el Galaxy A30s real.
+
+## Voz, memoria y límites del MVP
+
+- La voz de salida usa el motor TTS instalado en Android. Se prefiere `es-ES`; si no está disponible, se acepta otra voz española instalada. Si no hay voz compatible, la respuesta escrita sigue disponible.
+- La lectura es manual y exclusiva: cada nueva reproducción sustituye la anterior, existe un control para detenerla y el motor se detiene al abandonar la pantalla.
+- La memoria solo conserva recuerdos guardados expresamente por el usuario. La búsqueda local puede mostrar hasta tres coincidencias con un máximo de 1.800 caracteres; ese contexto no se incorpora a solicitudes de red.
+- El historial conversacional se guarda únicamente si el usuario activa la casilla correspondiente. Al desactivarla se elimina la copia persistente; borrar el historial elimina también el contenido en memoria de la sesión.
+- El formato del historial cifrado incorpora versión y mantiene lectura compatible con el formato anterior.
+- La integración SIWC OSS está disponible en el código, pero no conectada por defecto. Requiere autorización explícita, scopes de plan concedidos y validación en Android antes de considerarla funcional.
+- Las pruebas unitarias nuevas cubren selección de idioma TTS, límites del contexto local, deduplicación de recuerdos y serialización de solicitudes conversacionales. Deben ejecutarse en un entorno Android/Gradle antes de considerar el build verificado.

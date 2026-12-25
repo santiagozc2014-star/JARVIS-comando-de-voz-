@@ -26,6 +26,27 @@
         android:gravity="center"
         android:paddingBottom="4dp" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/chatConnectAi"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Continuar con ChatGPT" />
+
+        <Button
+            android:id="@+id/chatDisconnectAi"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Desconectar"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <CheckBox
         android:id="@+id/chatSaveHistory"
         android:layout_width="match_parent"
@@ -57,6 +78,55 @@
             android:orientation="vertical" />
     </ScrollView>
 
+    <TextView
+        android:id="@+id/chatVoiceStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Reconocimiento de voz inactivo."
+        android:textColor="@color/jarvis_muted"
+        android:textSize="12sp"
+        android:paddingBottom="6dp" />
+
+    <TextView
+        android:id="@+id/chatMemoryContextStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="4"
+        android:ellipsize="end"
+        android:text="La memoria relacionada se consulta solo localmente."
+        android:textColor="@color/jarvis_muted"
+        android:textSize="11sp"
+        android:paddingBottom="4dp" />
+
+    <TextView
+        android:id="@+id/chatSpeechStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Texto a voz: inicializando."
+        android:textColor="@color/jarvis_muted"
+        android:textSize="12sp"
+        android:paddingBottom="4dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/chatReadResponse"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Leer respuesta" />
+
+        <Button
+            android:id="@+id/chatStopSpeech"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Detener voz" />
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -80,4 +150,11 @@
             android:layout_height="wrap_content"
             android:text="Enviar" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/chatMicButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Hablar" />
 </LinearLayout>

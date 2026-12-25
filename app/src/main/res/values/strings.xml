@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">JARVIS Wake Word</string>
     <string name="jarvis_logo_description">Símbolo de JARVIS</string>
-    <string name="privacy_notice">La detección «Hey JARVIS» se realiza localmente en el teléfono. Esta versión solo abre la aplicación oficial de ChatGPT; todavía no envía audio ni mensajes a un modelo de IA desde JARVIS.</string>
+    <string name="privacy_notice">La detección «Hey JARVIS» se realiza localmente. El reconocimiento de órdenes usa el servicio de voz configurado en Android y puede procesar audio remotamente después de tu confirmación. El historial y los recuerdos se guardan cifrados en este dispositivo cuando activas su almacenamiento. La lectura en voz alta es manual. No hay un proveedor de inteligencia artificial conectado actualmente.</string>
 </resources>

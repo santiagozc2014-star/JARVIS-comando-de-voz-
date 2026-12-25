@@ -95,7 +95,7 @@ class WakeWordService : Service() {
                 // on the audio inference thread.
                 mainHandler.post {
                     // Ignore delayed detections after stop/error/restart. Without
-                    // this generation check, a queued callback could open ChatGPT
+                    // this generation check, a queued callback could open the conversation Activity
                     // after the user had already stopped JARVIS.
                     if (!WakeWordLaunchGate.canLaunch(
                             detectedGeneration = sessionGeneration,
@@ -110,7 +110,10 @@ class WakeWordService : Service() {
                     val launchResult = if (VoiceInteractionBridge.requestSession(this)) {
                         LaunchRequestResult.SYSTEM_ASSISTANT_SESSION_REQUESTED
                     } else {
-                        ChatGPTLauncher.requestVoiceAssistantLaunch(this)
+                        // Android may block background activity launches. The
+                        // detection notification already provides a user-controlled
+                        // route into JARVIS's own conversation screen.
+                        LaunchRequestResult.CHAT_ACTIVITY_NOTIFICATION_FALLBACK
                     }
                     Log.i(TAG, "Resultado de solicitud de apertura: $launchResult")
 

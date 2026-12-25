@@ -40,6 +40,12 @@
         android:layout_height="wrap_content"
         android:text="Añadir recuerdo" />
 
+    <Button
+        android:id="@+id/memoryClearAllButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Borrar toda la memoria" />
+
     <TextView
         android:id="@+id/memoryEmpty"
         android:layout_width="match_parent"

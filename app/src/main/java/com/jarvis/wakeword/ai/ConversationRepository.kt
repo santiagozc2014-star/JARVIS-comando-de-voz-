@@ -1,14 +1,23 @@
 package com.jarvis.wakeword.ai
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
 /**
- * Owns the in-memory conversation history and delegates responses to a provider.
- * Persistent history is opt-in and delegated to a protected local store.
+ * Owns local conversation history and serializes provider calls and persistence.
+ * Only explicitly enabled history is persisted; provider context is bounded.
  */
 class ConversationRepository(
     private val provider: AiProvider,
     private val historyStore: ConversationHistoryStore? = null
 ) {
+    private val mutex = Mutex()
     private val messages = mutableListOf<ConversationMessage>()
+
+    @Volatile
+    private var visibleHistory: List<ConversationMessage> = emptyList()
+
     var isPersistenceEnabled: Boolean = false
         private set
     var persistenceWarning: String? = null
@@ -17,72 +26,86 @@ class ConversationRepository(
     val providerName: String
         get() = provider.displayName
 
-    fun history(): List<ConversationMessage> = messages.toList()
+    /** Returns an immutable snapshot safe to render while a send is suspended. */
+    fun history(): List<ConversationMessage> = visibleHistory
 
-    /**
-     * Enables local persistence and restores a previous transcript, if present.
-     * If the current session already has messages, they take precedence over an
-     * empty store (for example, after the user disabled and re-enabled saving).
-     */
-    suspend fun enablePersistence(): Boolean {
-        val store = historyStore ?: return false
-        val restored = store.read()
+    suspend fun enablePersistence(): Boolean = mutex.withLock {
+        val store = historyStore ?: return@withLock false
+        val restored = store.read().takeLast(MAX_STORED_MESSAGES)
         if (messages.isEmpty() || restored.isNotEmpty()) {
             messages.clear()
             messages.addAll(restored)
+            publishHistory()
         }
         isPersistenceEnabled = true
         persistenceWarning = null
         if (messages.isNotEmpty()) persistCurrentHistory()
-        return true
+        true
     }
 
-    /**
-     * Stops future writes and deletes the saved transcript. The current in-memory
-     * session remains available until the screen is closed or history is cleared.
-     */
-    suspend fun disablePersistence(): Boolean {
-        val store = historyStore ?: return false
+    suspend fun disablePersistence(): Boolean = mutex.withLock {
+        val store = historyStore ?: return@withLock false
         store.clear()
         isPersistenceEnabled = false
         persistenceWarning = null
-        return true
+        true
     }
 
-    suspend fun send(userMessage: String): AiResult {
+    suspend fun send(userMessage: String): AiResult = mutex.withLock {
         val normalized = userMessage.trim()
         if (normalized.isEmpty()) {
-            return AiResult.Unavailable("El mensaje está vacío.")
+            return@withLock AiResult.Unavailable("El mensaje está vacío.")
+        }
+        if (normalized.length > MAX_USER_MESSAGE_CHARS) {
+            return@withLock AiResult.Unavailable("El mensaje supera el límite de longitud permitido.")
         }
 
-        val previousMessages = messages.toList()
-        val result = provider.reply(previousMessages, normalized)
+        // Serialize requests: providers never receive overlapping mutable turns.
+        val context = messages.takeLast(MAX_CONTEXT_MESSAGES).toList()
+        val result = provider.reply(context, normalized)
         if (result is AiResult.Success) {
-            messages += ConversationMessage(
-                role = ConversationMessage.Role.USER,
-                content = normalized
-            )
-            messages += ConversationMessage(
-                role = ConversationMessage.Role.ASSISTANT,
-                content = result.text
-            )
+            val answer = result.text.trim()
+            if (answer.isEmpty()) {
+                return@withLock AiResult.Unavailable("El proveedor devolvió una respuesta vacía.")
+            }
+            messages += ConversationMessage(ConversationMessage.Role.USER, normalized)
+            messages += ConversationMessage(ConversationMessage.Role.ASSISTANT, answer)
+            if (messages.size > MAX_STORED_MESSAGES) {
+                messages.subList(0, messages.size - MAX_STORED_MESSAGES).clear()
+            }
+            publishHistory()
             if (isPersistenceEnabled) persistCurrentHistory()
+            return@withLock AiResult.Success(answer)
         }
-        return result
+        result
     }
 
-    suspend fun clearHistory() {
+    suspend fun clearHistory() = mutex.withLock {
         historyStore?.clear()
         messages.clear()
+        publishHistory()
         persistenceWarning = null
     }
 
+    private fun publishHistory() {
+        visibleHistory = messages.toList()
+    }
+
+    /** Must be called while mutex is held. */
     private suspend fun persistCurrentHistory() {
         try {
             historyStore?.write(messages.toList())
             persistenceWarning = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             persistenceWarning = "No se pudo guardar el historial cifrado en este dispositivo."
         }
+    }
+
+    private companion object {
+        const val MAX_CONTEXT_MESSAGES = 40
+        const val MAX_STORED_MESSAGES = 500
+        const val MAX_USER_MESSAGE_CHARS = 8_000
     }
 }
