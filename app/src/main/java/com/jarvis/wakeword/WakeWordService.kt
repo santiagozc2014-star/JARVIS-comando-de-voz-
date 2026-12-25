@@ -95,7 +95,7 @@ class WakeWordService : Service() {
                 // on the audio inference thread.
                 mainHandler.post {
                     // Ignore delayed detections after stop/error/restart. Without
-                    // this generation check, a queued callback could open ChatGPT
+                    // this generation check, a queued callback could open the conversation Activity
                     // after the user had already stopped JARVIS.
                     if (!WakeWordLaunchGate.canLaunch(
                             detectedGeneration = sessionGeneration,

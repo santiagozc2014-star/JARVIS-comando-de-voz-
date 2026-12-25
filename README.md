@@ -1,4 +1,4 @@
-# JARVIS Wake Word v2 — Escucha continua y apertura de ChatGPT
+# JARVIS Wake Word v2 — Escucha continua y conversación nativa
 
 Aplicación experimental para Samsung Galaxy A30s (Android 11 / API 30) que reconoce localmente «Hey Jarvis».
 
@@ -21,18 +21,18 @@ Esta configuración mantiene `targetSdk 30` para el dispositivo Android 11 proba
 
 Android restringe la apertura de actividades desde segundo plano. Desde Android 10, un servicio en primer plano no obtiene por sí solo permiso para interrumpir al usuario abriendo otra aplicación. Además, el sistema puede bloquear una solicitud sin lanzar una excepción.
 
-Por eso, JARVIS distingue ahora entre «Android aceptó la solicitud» y «ChatGPT se abrió». La aplicación no afirma que ChatGPT se haya abierto automáticamente cuando no puede confirmarlo.
+JARVIS distingue entre una solicitud del sistema y la apertura real de una actividad. Si Android permite iniciar la sesión del asistente, esta solicita abrir `ChatActivity`. Si JARVIS no es el asistente predeterminado o Android bloquea la apertura desde segundo plano, la notificación de detección ofrece una ruta controlada por el usuario hacia la conversación nativa.
 
-La ruta de notificación sí está comprobada en el teléfono: al tocar el aviso de detección, se abre ChatGPT. En versiones compatibles de ChatGPT, la opción **Ajustes → Voz → Iniciar con voz** puede iniciar el modo de voz al abrir un chat nuevo o vacío. Su disponibilidad depende de la versión de la aplicación.
+Al entrar desde la detección, JARVIS muestra un aviso de privacidad antes de iniciar el reconocimiento de una sola orden. El servicio de reconocimiento configurado en Android puede procesar audio remotamente; no se garantiza funcionamiento sin conexión.
 
 ## Uso
 
-1. Instala ChatGPT desde Play Store.
-2. Abre JARVIS Wake Word y concede el permiso del micrófono.
-3. Ajusta la sensibilidad según el entorno.
-4. Pulsa **Iniciar escucha continua**.
-5. Di «Hey Jarvis».
-6. Si Android no abre automáticamente la conversación nativa, toca la notificación de detección.
+1. Abre JARVIS Wake Word y concede el permiso del micrófono.
+2. Ajusta la sensibilidad según el entorno.
+3. Pulsa **Iniciar escucha continua**.
+4. Di «Hey Jarvis».
+5. Si Android no abre automáticamente `ChatActivity`, toca la notificación de detección.
+6. Lee el aviso de privacidad y pulsa **Continuar** para solicitar una transcripción de una sola orden en español.
 
 En Samsung, configura **Ajustes → Aplicaciones → JARVIS Wake Word → Batería → Sin restricciones** si el sistema detiene el servicio. La escucha continua consume batería y debe permanecer visible mediante su notificación.
 
@@ -57,7 +57,7 @@ La creación y custodia del keystore debe realizarla un adulto responsable. Debe
 
 En la revisión del 22-11-2026 se confirmó que el certificado del APK de la ejecución #87 es distinto al del APK de la ejecución #72. Android rechazará el nuevo APK como actualización de aquella instalación. **No desinstales la versión que ya funciona ni instales este APK encima.** Desinstalar puede borrar los datos locales. La clave privada temporal de la ejecución antigua no está disponible; antes de migrar habrá que acordar una instalación segura y conservar los datos que se quieran mantener.
 
-La pantalla de conversación nativa sigue usando `NotConfiguredAiProvider`: es una interfaz local, no un asistente conectado a ChatGPT. No envía mensajes ni audio a un modelo. La integración con IA requiere una arquitectura y credenciales autorizadas separadas.
+La pantalla de conversación nativa sigue usando `NotConfiguredAiProvider`: es una interfaz local, no un asistente conectado a un modelo. No envía mensajes a un proveedor de IA. La integración real sigue pendiente de autorización y configuración. El reconocimiento de voz utiliza el servicio que Android tenga configurado y puede ser remoto.
 
 En GitHub: abre **Actions → Build JARVIS Android APK** y descarga el artefacto `JARVISWakeWord-debug-apk` cuando la ejecución termine correctamente.
 

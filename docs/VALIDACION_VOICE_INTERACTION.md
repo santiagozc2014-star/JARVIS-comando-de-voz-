@@ -11,7 +11,7 @@ No instalar un APK de depuración como actualización de la instalación existen
 - [ ] Generar un APK release firmado con el keystore estable del proyecto.
 - [ ] Comprobar que el certificado coincide con el de la instalación que se pretende actualizar.
 - [ ] Si no coincide, detener la prueba de actualización y preparar una instalación paralela con otro applicationId, sin borrar la aplicación actual.
-- [ ] Confirmar que la conversación nativa de JARVIS está instalado y abre manualmente.
+- [ ] Confirmar que `ChatActivity` abre manualmente desde la aplicación.
 - [ ] Conceder a JARVIS el permiso de micrófono.
 - [ ] Abrir JARVIS y comprobar que la pantalla informa del estado real del rol de asistente.
 
@@ -20,7 +20,7 @@ No instalar un APK de depuración como actualización de la instalación existen
 1. En JARVIS, pulsar **Establecer JARVIS como asistente**.
 2. Revisar el selector de Android y elegir JARVIS solo si el usuario desea que sea su asistente predeterminado.
 3. Volver a JARVIS y comprobar que el estado indica que JARVIS es el asistente activo.
-4. Si Android u One UI no ofrece el rol, registrar el resultado y probar únicamente la ruta de apertura anterior. No asumir que el rol está disponible en todos los firmwares.
+4. Si Android u One UI no ofrece el rol, registrar el resultado y comprobar la ruta de notificación que abre `ChatActivity`. No asumir que el rol está disponible en todos los firmwares.
 
 ## Prueba funcional
 
@@ -31,7 +31,7 @@ Realizar cada escenario varias veces y anotar el resultado:
 | Pantalla encendida, JARVIS seleccionado | La detección solicita una sesión de asistente Android; la sesión intenta abrir la conversación nativa de JARVIS |
 | Pantalla apagada, JARVIS seleccionado | Android puede diferir o bloquear la actividad; la notificación debe seguir siendo el mecanismo de recuperación |
 | JARVIS no seleccionado | Se utiliza la ruta de apertura anterior |
-| la conversación nativa de JARVIS no instalado | Se abre la pantalla de JARVIS como destino alternativo |
+| ChatActivity no disponible | La notificación sigue ofreciendo la apertura de la conversación nativa |
 | JARVIS detenido antes de procesar una detección pendiente | La apertura pendiente se cancela |
 | Permiso de micrófono denegado | La escucha no debe iniciarse |
 
@@ -41,9 +41,9 @@ Para cada detección, verificar por separado:
 - aparición de la notificación;
 - resultado de la solicitud de sesión;
 - apertura real de la conversación nativa de JARVIS;
-- si la conversación nativa de JARVIS entra o no en modo voz.
+- si el aviso de privacidad aparece y el reconocimiento de una orden se inicia solo tras confirmar.
 
-Una solicitud aceptada por Android **no demuestra** que la actividad se haya mostrado. Abrir `ChatActivity` tampoco demuestra que se haya iniciado una conversación de voz.
+Una solicitud aceptada por Android **no demuestra** que `ChatActivity` se haya mostrado. Abrir `ChatActivity` tampoco demuestra que el reconocimiento de voz se haya iniciado ni que haya transcrito correctamente.
 
 ## Diagnóstico
 
@@ -57,7 +57,7 @@ Mensajes importantes:
 - `VoiceInteractionService listo`: el servicio de asistente recibió `onReady`.
 - `Detección enviada a la sesión de asistente del sistema`: el puente envió el broadcast interno.
 - `Solicitud de sesión de voz enviada al sistema`: se llamó a `showSession`; no confirma que la sesión haya abierto la aplicación.
-- `Solicitud de apertura enviada desde la sesión de asistente`: se llamó a `startAssistantActivity`; no confirma que la conversación nativa de JARVIS se mostrara.
+- `Solicitud de apertura enviada desde la sesión de asistente`: se llamó a `startAssistantActivity`; no confirma que `ChatActivity` se mostrara.
 - `JARVIS no es el asistente predeterminado`: se tomó la ruta anterior.
 
 No desactivar las restricciones de seguridad de Android ni ocultar el indicador de micrófono para conseguir una apertura automática. Si el sistema bloquea la apertura en segundo plano, conservar la notificación como alternativa controlada por el usuario.
