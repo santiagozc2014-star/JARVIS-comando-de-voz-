@@ -29,6 +29,12 @@ class MemoryRepository(
             require(cleanTitle.isNotEmpty()) { "El título de la memoria no puede estar vacío." }
             require(cleanContent.isNotEmpty()) { "El contenido de la memoria no puede estar vacío." }
 
+            val duplicate = entries.values.firstOrNull {
+                normalize(it.title) == normalize(cleanTitle) &&
+                    normalize(it.content) == normalize(cleanContent)
+            }
+            if (duplicate != null) return@withLock duplicate
+
             val now = clock()
             val entry = MemoryEntry(
                 id = idFactory(),
@@ -144,8 +150,12 @@ class MemoryRepository(
 
     private suspend fun ensureLoaded() {
         if (loaded) return
+        val restored = store.readAll()
+        require(restored.size == restored.map { it.id }.distinct().size) {
+            "El almacenamiento contiene identificadores de memoria duplicados."
+        }
         entries.clear()
-        store.readAll().forEach { entry -> entries[entry.id] = entry }
+        restored.forEach { entry -> entries[entry.id] = entry }
         loaded = true
     }
 
