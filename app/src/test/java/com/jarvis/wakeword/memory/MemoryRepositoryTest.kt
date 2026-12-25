@@ -48,6 +48,18 @@ class MemoryRepositoryTest {
     }
 
     @Test
+    fun duplicateTitleAndContentReturnExistingMemoryWithoutWritingAnotherCopy() = runBlocking {
+        val store = FakeMemoryStore()
+        val repository = repository(store)
+        val first = repository.add("Proyecto JARVIS", "Asistente personal")
+        val duplicate = repository.add(" proyecto jarvis ", " asistente personal ")
+
+        assertEquals(first.id, duplicate.id)
+        assertEquals(1, repository.all().size)
+        assertEquals(1, store.saved.size)
+    }
+
+    @Test
     fun updatePreservesCreationTimeAndChangesUpdateTime() = runBlocking {
         var now = 100L
         val store = FakeMemoryStore()
