@@ -400,6 +400,8 @@ class ChatActivity : AppCompatActivity() {
     override fun onStop() {
         stopVoiceRecognition(updateStatus = false)
         ttsController?.stop()
+        speechStatus.text = "Lectura detenida al salir de la pantalla."
+        stopSpeechButton.isEnabled = false
         super.onStop()
     }
 
