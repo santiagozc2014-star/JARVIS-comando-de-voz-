@@ -167,8 +167,20 @@ class MemoryActivity : AppCompatActivity() {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 lifecycleScope.launch {
                     try {
-                        if (existing == null) repository.add(title, content, tags)
-                        else repository.update(existing.id, title, content, tags)
+                        if (existing == null) {
+                            repository.add(title, content, tags)
+                        } else {
+                            val updated = repository.update(existing.id, title, content, tags)
+                            if (updated != null && updated.id != existing.id) {
+                                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                                Toast.makeText(
+                                    this@MemoryActivity,
+                                    "Ya existe otro recuerdo con ese título y contenido.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                return@launch
+                            }
+                        }
                         dialog.dismiss()
                         refresh()
                     } catch (cancelled: CancellationException) {
