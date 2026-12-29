@@ -1,0 +1,55 @@
+name: JARVIS × GROK Collaboration
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Tarea que deben analizar ambos modelos (no incluyas datos privados)"
+        required: true
+        type: string
+      openai_model:
+        description: "Modelo OpenAI"
+        required: true
+        default: "gpt-6.3-astra"
+        type: string
+      xai_model:
+        description: "Modelo xAI"
+        required: true
+        default: "grok-4.7"
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: jarvis-grok-collaboration
+  cancel-in-progress: false
+
+jobs:
+  collaborate:
+    name: Independent analysis and cross-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run local validation
+        run: node --test scripts/jarvis-grok-collaboration.test.mjs
+
+      - name: Run JARVIS × GROK orchestration
+        env:
+          INPUT_TASK: ${{ inputs.task }}
+          OPENAI_MODEL: ${{ inputs.openai_model }}
+          XAI_MODEL: ${{ inputs.xai_model }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/jarvis-grok-collaboration.mjs
