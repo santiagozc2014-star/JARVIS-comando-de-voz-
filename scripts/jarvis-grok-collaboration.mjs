@@ -9,6 +9,8 @@
  * No repository write access is used by this script.
  */
 
+import { pathToFileURL } from "node:url";
+
 const MAX_TASK_LENGTH = 8_000;
 const MAX_OUTPUT_TOKENS = 700;
 const ISSUE_NUMBER = 9;
@@ -209,7 +211,7 @@ async function main() {
   console.log(`Informe publicado en Issue #${ISSUE_NUMBER}.`);
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : "Error inesperado.");
     process.exitCode = 1;
